@@ -1,0 +1,82 @@
+package com.cloestro.kdrivegallery.data.db
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface MediaDao {
+    @Query("SELECT * FROM media WHERE driveId = :driveId AND folderId = :folderId ORDER BY takenAtEpochMs DESC")
+    fun observeByDrive(driveId: Int, folderId: Long): Flow<List<MediaEntity>>
+
+    @Query("SELECT * FROM media WHERE driveId = :driveId ORDER BY takenAtEpochMs DESC")
+    fun observeByDriveAllFolders(driveId: Int): Flow<List<MediaEntity>>
+
+    @Query("SELECT * FROM media WHERE driveId = :driveId AND folderId = :folderId AND isVideo = 1 ORDER BY takenAtEpochMs DESC")
+    fun observeVideos(driveId: Int, folderId: Long): Flow<List<MediaEntity>>
+
+    @Query("SELECT * FROM media WHERE driveId = :driveId AND isVideo = 1 ORDER BY takenAtEpochMs DESC")
+    fun observeVideosAllFolders(driveId: Int): Flow<List<MediaEntity>>
+
+    @Query("SELECT * FROM media WHERE driveId = :driveId AND folderId = :folderId AND isFavorite = 1 ORDER BY takenAtEpochMs DESC")
+    fun observeFavorites(driveId: Int, folderId: Long): Flow<List<MediaEntity>>
+
+    @Query("SELECT * FROM media WHERE driveId = :driveId AND isFavorite = 1 ORDER BY takenAtEpochMs DESC")
+    fun observeFavoritesAllFolders(driveId: Int): Flow<List<MediaEntity>>
+
+    @Query(
+        "SELECT * FROM media WHERE driveId = :driveId AND folderId = :folderId AND name LIKE '%' || :query || '%' " +
+            "ORDER BY takenAtEpochMs DESC LIMIT 200",
+    )
+    fun observeSearch(driveId: Int, folderId: Long, query: String): Flow<List<MediaEntity>>
+
+    @Query(
+        "SELECT * FROM media WHERE driveId = :driveId AND name LIKE '%' || :query || '%' " +
+            "ORDER BY takenAtEpochMs DESC LIMIT 200",
+    )
+    fun observeSearchAllFolders(driveId: Int, query: String): Flow<List<MediaEntity>>
+
+    @Query("SELECT * FROM media WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): MediaEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(items: List<MediaEntity>)
+
+    @Query("DELETE FROM media WHERE driveId = :driveId AND folderId = :folderId")
+    suspend fun clearFolder(driveId: Int, folderId: Long)
+
+    @Query("SELECT id FROM media WHERE driveId = :driveId AND folderId = :folderId")
+    suspend fun idsForFolder(driveId: Int, folderId: Long): List<String>
+
+    @Query("SELECT * FROM media WHERE driveId = :driveId AND folderId = :folderId")
+    suspend fun getByFolder(driveId: Int, folderId: Long): List<MediaEntity>
+
+    @Query("SELECT id FROM media WHERE driveId = :driveId")
+    suspend fun idsForDrive(driveId: Int): List<String>
+
+    @Query("DELETE FROM media WHERE driveId = :driveId AND folderId NOT IN (:folderIds)")
+    suspend fun deleteFoldersNotIn(driveId: Int, folderIds: List<Long>)
+
+    @Query("DELETE FROM media WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<String>)
+
+    @Query("SELECT * FROM media WHERE driveId = :driveId AND latitude IS NOT NULL AND longitude IS NOT NULL ORDER BY takenAtEpochMs DESC")
+    fun observeLocated(driveId: Int): kotlinx.coroutines.flow.Flow<List<MediaEntity>>
+
+    @Query("SELECT * FROM media WHERE driveId = :driveId AND isVideo = 0 AND locationIndexed = 0 ORDER BY takenAtEpochMs DESC LIMIT :limit")
+    suspend fun getUnindexedForLocation(driveId: Int, limit: Int): List<MediaEntity>
+
+    @Query("UPDATE media SET latitude = :latitude, longitude = :longitude, locationIndexed = 1 WHERE id = :id")
+    suspend fun updateLocation(id: String, latitude: Double?, longitude: Double?)
+
+    @Query("SELECT COUNT(*) FROM media WHERE driveId = :driveId AND latitude IS NOT NULL AND longitude IS NOT NULL")
+    fun observeLocatedCount(driveId: Int): kotlinx.coroutines.flow.Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM media WHERE driveId = :driveId AND isVideo = 0 AND locationIndexed = 0")
+    fun observePendingLocationCount(driveId: Int): kotlinx.coroutines.flow.Flow<Int>
+
+    @Query("UPDATE media SET latitude = NULL, longitude = NULL, locationIndexed = 0 WHERE driveId = :driveId AND isVideo = 0")
+    suspend fun resetLocationIndex(driveId: Int)
+}

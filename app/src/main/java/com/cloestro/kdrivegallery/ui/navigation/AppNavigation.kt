@@ -1,0 +1,188 @@
+package com.cloestro.kdrivegallery.ui.navigation
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Collections
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.Photo
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.Collections
+import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.Photo
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.cloestro.kdrivegallery.KDriveGalleryApp
+import com.cloestro.kdrivegallery.R
+import com.cloestro.kdrivegallery.ui.albums.AlbumsScreen
+import com.cloestro.kdrivegallery.ui.appViewModelFactory
+import com.cloestro.kdrivegallery.ui.photos.PhotosScreen
+import com.cloestro.kdrivegallery.ui.photos.PhotosViewModel
+import com.cloestro.kdrivegallery.ui.search.SearchScreen
+import com.cloestro.kdrivegallery.ui.settings.ConnectScreen
+import com.cloestro.kdrivegallery.ui.settings.ConnectViewModel
+import com.cloestro.kdrivegallery.ui.settings.FolderPickerScreen
+import com.cloestro.kdrivegallery.ui.viewer.ViewerScreen
+
+private data class TopDestination(
+    val route: String,
+    val labelRes: Int,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector,
+)
+
+private val destinations = listOf(
+    TopDestination("photos", R.string.tab_photos, Icons.Filled.Photo, Icons.Outlined.Photo),
+    TopDestination("albums", R.string.tab_albums, Icons.Filled.Collections, Icons.Outlined.Collections),
+    TopDestination("map", R.string.tab_map, Icons.Filled.Map, Icons.Outlined.Map),
+    TopDestination("search", R.string.tab_search, Icons.Filled.Search, Icons.Outlined.Search),
+)
+
+@Composable
+fun AppNavigation() {
+    val app = LocalContext.current.applicationContext as KDriveGalleryApp
+    val container = app.container
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val factory = appViewModelFactory(container, context)
+    val navController = rememberNavController()
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentDestination = navBackStackEntry?.destination
+    val showBottomBar = destinations.any { d -> currentDestination?.hierarchy?.any { it.route == d.route } == true }
+    val isViewer = currentDestination?.route?.startsWith("viewer") == true
+    val compact = com.cloestro.kdrivegallery.ui.isCompactScreen()
+
+    Scaffold(containerColor = MaterialTheme.colorScheme.background) { innerPadding ->
+        Box(modifier = Modifier.fillMaxSize().padding(top = innerPadding.calculateTopPadding())) {
+            NavHost(
+                navController = navController,
+                startDestination = "photos",
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                composable("photos") {
+                    val vm: PhotosViewModel = viewModel(factory = factory)
+                    val items by vm.items.collectAsStateWithLifecycle()
+                    val authState by vm.authState.collectAsStateWithLifecycle()
+                    val uiState by vm.uiState.collectAsStateWithLifecycle()
+                    PhotosScreen(
+                        items = items,
+                        authState = authState,
+                        isLoading = uiState.isLoading,
+                        error = uiState.error,
+                        progressMessage = uiState.progressMessage,
+                        onRefresh = vm::refresh,
+                        onAutoRefresh = vm::autoRefresh,
+                        onConnectClick = { navController.navigate("connect") },
+                        onItemClick = { item -> navController.navigate("viewer/${item.id}") },
+                    )
+                }
+                composable("albums") {
+                    AlbumsScreen(factory = factory, onItemClick = { id -> navController.navigate("viewer/$id") })
+                }
+                composable("map") {
+                    com.cloestro.kdrivegallery.ui.map.MapScreen(factory = factory, onItemClick = { id -> navController.navigate("viewer/$id") })
+                }
+                composable("search") {
+                    SearchScreen(factory = factory, onItemClick = { id -> navController.navigate("viewer/$id") })
+                }
+                composable("connect") {
+                    val authState by container.authRepository.state.collectAsStateWithLifecycle()
+                    val connectVm: ConnectViewModel = viewModel(factory = factory)
+                    val connectState by connectVm.uiState.collectAsStateWithLifecycle()
+                    ConnectScreen(
+                        authState = authState,
+                        isConnecting = connectState.isConnecting,
+                        error = connectState.error,
+                        info = connectState.info,
+                        onConnect = connectVm::connect,
+                        onRediscover = connectVm::rediscover,
+                        onChangeFolder = { navController.navigate("folder_picker") },
+                        onSignOut = {
+                            connectVm.clearMessages()
+                            container.authRepository.signOut()
+                        },
+                        onDone = { navController.popBackStack() },
+                    )
+                }
+                composable("folder_picker") {
+                    FolderPickerScreen(
+                        factory = factory,
+                        onBack = { navController.popBackStack() },
+                        onFolderSelected = {
+                            navController.popBackStack(route = "connect", inclusive = true)
+                        },
+                    )
+                }
+                composable(
+                    route = "viewer/{itemId}",
+                    arguments = listOf(navArgument("itemId") { type = NavType.StringType }),
+                ) { backStackEntry ->
+                    val itemId = backStackEntry.arguments?.getString("itemId").orEmpty()
+                    ViewerScreen(itemId = itemId, factory = factory, onBack = { navController.popBackStack() })
+                }
+            }
+
+            if (showBottomBar && !isViewer) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.58f),
+                    tonalElevation = 2.dp,
+                    shadowElevation = 2.dp,
+                    shape = RoundedCornerShape(28.dp),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                ) {
+                    NavigationBar(
+                        containerColor = Color.Transparent,
+                        tonalElevation = 0.dp,
+                        windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
+                    ) {
+                        destinations.forEach { dest ->
+                            val selected = currentDestination?.hierarchy?.any { it.route == dest.route } == true
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = {
+                                    navController.navigate(dest.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                },
+                                icon = { Icon(if (selected) dest.selectedIcon else dest.unselectedIcon, contentDescription = stringResource(dest.labelRes)) },
+                                label = { Text(stringResource(dest.labelRes), maxLines = 1) },
+                                alwaysShowLabel = !compact,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

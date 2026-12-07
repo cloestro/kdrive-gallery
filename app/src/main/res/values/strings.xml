@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">KDrive Gallery</string>
+    <string name="tab_photos">Photos</string>
+    <string name="tab_albums">Albums</string>
+    <string name="tab_search">Search</string>
+    <string name="tab_map">Map</string>
+    <string name="search_hint">Photos, albums, or people</string>
+    <string name="not_connected">Connect your Infomaniak kDrive to see your photos.</string>
+    <string name="connect">Connect kDrive</string>
+</resources>
