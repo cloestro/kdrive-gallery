@@ -25,8 +25,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
@@ -153,7 +156,11 @@ fun PhotosScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            AnimatedVisibility(visible = showHeader, enter = fadeIn(), exit = fadeOut()) {
+            AnimatedVisibility(
+                visible = showHeader,
+                enter = expandVertically(animationSpec = tween(220), expandFrom = Alignment.Top) + fadeIn(tween(180)),
+                exit = shrinkVertically(animationSpec = tween(220), shrinkTowards = Alignment.Top) + fadeOut(tween(150)),
+            ) {
             TopAppBar(
                 title = {
                     Column {
@@ -226,7 +233,11 @@ fun PhotosScreen(
 
                 else -> {
                     Column(modifier = Modifier.fillMaxSize()) {
-                        AnimatedVisibility(visible = showHeader, enter = fadeIn(), exit = fadeOut()) {
+                        AnimatedVisibility(
+                            visible = showHeader,
+                            enter = expandVertically(animationSpec = tween(220), expandFrom = Alignment.Top) + fadeIn(tween(180)),
+                            exit = shrinkVertically(animationSpec = tween(220), shrinkTowards = Alignment.Top) + fadeOut(tween(150)),
+                        ) {
                         FilterRow(
                             mediaFilter = mediaFilter,
                             onMediaFilter = { filterName = it.name },
