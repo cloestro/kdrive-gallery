@@ -297,7 +297,7 @@ fun PhotosScreen(
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(start = 12.dp, end = 12.dp, bottom = 86.dp),
+                .padding(start = 12.dp, end = 12.dp, bottom = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -407,7 +407,7 @@ private fun AllPhotosGrid(
             columns = GridCells.Fixed(3),
             state = gridState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = 2.dp, bottom = 150.dp),
+            contentPadding = PaddingValues(top = 2.dp, bottom = 100.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
@@ -438,7 +438,7 @@ private fun AllPhotosGrid(
             exit = fadeOut(),
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 16.dp, bottom = 150.dp),
+                .padding(end = 16.dp, bottom = 96.dp),
         ) {
             SmallFloatingActionButton(
                 onClick = {
@@ -516,7 +516,7 @@ private fun <K> CollectionGrid(
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 10.dp, end = 10.dp, bottom = 150.dp),
+        contentPadding = PaddingValues(start = 10.dp, end = 10.dp, bottom = 100.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
