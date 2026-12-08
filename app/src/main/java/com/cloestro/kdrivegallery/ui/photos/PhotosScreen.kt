@@ -148,7 +148,6 @@ fun PhotosScreen(
     }
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
@@ -203,7 +202,7 @@ fun PhotosScreen(
             androidx.compose.material3.pulltorefresh.PullToRefreshBox(
                 isRefreshing = isLoading,
                 onRefresh = { if (authState.isSignedIn) onRefresh() },
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
             ) {
                 when {
                     !authState.isSignedIn -> EmptyState(
@@ -285,6 +284,7 @@ fun PhotosScreen(
                                         filterMonth = 0
                                         onModeNameChange(LibraryMode.Months.name)
                                     },
+                                    modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                                 )
                             }
                         }
@@ -403,11 +403,11 @@ private fun AllPhotosGrid(
     }
     val showJumpToTop = gridState.firstVisibleItemIndex > 12
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize()) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(3),
             state = gridState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = 2.dp, bottom = 100.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -516,7 +516,7 @@ private fun <K> CollectionGrid(
 ) {
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 10.dp, end = 10.dp, bottom = 100.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
