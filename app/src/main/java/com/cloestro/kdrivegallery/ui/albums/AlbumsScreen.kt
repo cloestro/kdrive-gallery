@@ -39,18 +39,18 @@ fun AlbumsScreen(factory: androidx.lifecycle.ViewModelProvider.Factory, onItemCl
     val all by vm.all.collectAsStateWithLifecycle()
     val favorites by vm.favorites.collectAsStateWithLifecycle()
     val videos by vm.videos.collectAsStateWithLifecycle()
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-
     val albums = listOf(
         AlbumUi("recents", "Recents", all.size, all.firstOrNull()),
         AlbumUi("favorites", "Favorites", favorites.size, favorites.firstOrNull()),
         AlbumUi("videos", "Videos", videos.size, videos.firstOrNull()),
     )
 
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(title = { Text("Albums", fontWeight = FontWeight.Bold) })
+            TopAppBar(title = { Text("Albums", fontWeight = FontWeight.Bold) }, scrollBehavior = scrollBehavior)
         },
     ) { innerPadding ->
         LazyVerticalGrid(

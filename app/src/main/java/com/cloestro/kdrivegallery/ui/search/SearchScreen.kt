@@ -32,6 +32,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -50,9 +51,11 @@ fun SearchScreen(factory: androidx.lifecycle.ViewModelProvider.Factory, onItemCl
     val results by vm.results.collectAsStateWithLifecycle()
     val compact = com.cloestro.kdrivegallery.ui.isCompactScreen()
 
+    val scrollBehavior = androidx.compose.material3.TopAppBarDefaults.enterAlwaysScrollBehavior()
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { TopAppBar(title = { Text("Search", fontWeight = FontWeight.Bold) }) },
+        topBar = { TopAppBar(title = { Text("Search", fontWeight = FontWeight.Bold) }, scrollBehavior = scrollBehavior) },
     ) { innerPadding ->
         LazyVerticalGrid(
             columns = GridCells.Fixed(3),

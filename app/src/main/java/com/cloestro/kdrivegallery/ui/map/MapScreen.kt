@@ -12,6 +12,7 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -142,58 +143,10 @@ fun MapScreen(factory: androidx.lifecycle.ViewModelProvider.Factory, onItemClick
 
     val compact = com.cloestro.kdrivegallery.ui.isCompactScreen()
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = { TopAppBar(title = { Text("Map", fontWeight = FontWeight.Bold) }) },
+        containerColor = Color.Transparent,
     ) { innerPadding ->
-        Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "$locatedCount photo${if (locatedCount == 1) "" else "s"} on the map",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                if (uiState.isIndexing || isBackgroundIndexing) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                }
-                if (pendingCount > 0 || locatedCount == 0) {
-                    Button(onClick = { startScan(false) }, enabled = !(uiState.isIndexing || isBackgroundIndexing)) {
-                        Text(
-                            when {
-                                isBackgroundIndexing -> "Scanning…"
-                                locatedCount == 0 -> "Scan locations"
-                                else -> "Scan more"
-                            }
-                        )
-                    }
-                } else if (locatedCount > 0) {
-                    TextButton(onClick = { startScan(true) }, enabled = !(uiState.isIndexing || isBackgroundIndexing)) {
-                        Text("Rescan")
-                    }
-                }
-            }
-            uiState.message?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
-                )
-            }
-            if (pendingCount > 0) {
-                Text(
-                    text = "$pendingCount photos not scanned for location yet.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
-                )
-            }
-
-            Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(if (compact) 6.dp else 12.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFFDCEFEA))) {
+        Box(modifier = Modifier.fillMaxSize().padding(top = innerPadding.calculateTopPadding())) {
+            Box(modifier = Modifier.fillMaxSize().background(Color(0xFFDCEFEA))) {
                 MapCanvas(
                     centerLat = centerLat,
                     centerLon = centerLon,
@@ -265,15 +218,58 @@ fun MapScreen(factory: androidx.lifecycle.ViewModelProvider.Factory, onItemClick
                     }
                 }
             }
+
+            // Compact status overlay
+            Surface(
+                modifier = Modifier.align(Alignment.TopStart).padding(horizontal = if (compact) 10.dp else 20.dp, vertical = if (compact) 8.dp else 14.dp),
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                tonalElevation = 2.dp,
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "$locatedCount photo${if (locatedCount == 1) "" else "s"}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (uiState.isIndexing || isBackgroundIndexing) {
+                        CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                    }
+                    if (pendingCount > 0 || locatedCount == 0) {
+                        TextButton(onClick = { startScan(false) }, enabled = !(uiState.isIndexing || isBackgroundIndexing), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
+                            Text(when { isBackgroundIndexing -> "Scanning…" ; locatedCount == 0 -> "Scan" ; else -> "Scan more" }, style = MaterialTheme.typography.labelMedium)
+                        }
+                    } else {
+                        TextButton(onClick = { startScan(true) }, enabled = !(uiState.isIndexing || isBackgroundIndexing), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
+                            Text("Rescan", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+            }
+
+            uiState.message?.let {
+                Surface(
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = if (compact) 56.dp else 64.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                ) {
+                    Text(it, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                }
+            }
+
             Text(
                 text = "© OpenStreetMap contributors",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 96.dp),
+                modifier = Modifier.align(Alignment.BottomStart).padding(start = if (compact) 14.dp else 20.dp, bottom = if (compact) 84.dp else 92.dp),
             )
+            }
         }
     }
-}
 
 @Composable
 private fun MapCanvas(
