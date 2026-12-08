@@ -117,7 +117,7 @@ fun AppNavigation() {
                         onAutoRefresh = vm::autoRefresh,
                         onConnectClick = { navController.navigate("connect") },
                         onItemClick = { item -> navController.navigate("viewer/${item.id}") },
-                        bottomControls = {
+                        bottomControls = { modePill ->
                             BottomControls(
                                 currentRoute = currentDestination?.route,
                                 navExpanded = navExpanded,
@@ -138,6 +138,7 @@ fun AppNavigation() {
                                         restoreState = true
                                     }
                                 },
+                                centerContent = modePill,
                             )
                         },
                     )
@@ -230,10 +231,11 @@ fun BottomControls(
     onToggleExpanded: () -> Unit,
     onSearch: () -> Unit,
     onNavigate: (String) -> Unit,
+    centerContent: @Composable () -> Unit = {},
 ) {
     val selectedIsSearch = currentRoute == "search"
 
-    // Search floating button
+    // Left: nav/photo button
     Surface(
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
         tonalElevation = 2.dp,
@@ -241,17 +243,24 @@ fun BottomControls(
         shape = RoundedCornerShape(50),
     ) {
         FilledTonalIconButton(
-            onClick = onSearch,
+            onClick = onToggleExpanded,
             colors = IconButtonDefaults.filledTonalIconButtonColors(
-                containerColor = if (selectedIsSearch) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                contentColor = if (selectedIsSearch) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                containerColor = if (navExpanded || (currentRoute in listOf("photos", "albums", "map") && selectedIsSearch == false)) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                contentColor = if (navExpanded || (currentRoute in listOf("photos", "albums", "map") && selectedIsSearch == false)) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
             ),
         ) {
-            Icon(Icons.Filled.Search, contentDescription = "Search")
+            Icon(
+                when (currentRoute) {
+                    "albums" -> Icons.Filled.Collections
+                    "map" -> Icons.Filled.Map
+                    else -> Icons.Filled.Photo
+                },
+                contentDescription = "Navigation"
+            )
         }
     }
 
-    // Nav expand button / expanded nav pill
+    // Expanded nav options (to the right of nav button)
     AnimatedVisibility(visible = navExpanded) {
         Surface(
             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
@@ -285,6 +294,10 @@ fun BottomControls(
         }
     }
 
+    // Middle: mode pill (Photos screen)
+    centerContent()
+
+    // Right: search
     Surface(
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
         tonalElevation = 2.dp,
@@ -292,20 +305,13 @@ fun BottomControls(
         shape = RoundedCornerShape(50),
     ) {
         FilledTonalIconButton(
-            onClick = onToggleExpanded,
+            onClick = onSearch,
             colors = IconButtonDefaults.filledTonalIconButtonColors(
-                containerColor = if (navExpanded || (currentRoute in listOf("photos", "albums", "map") && selectedIsSearch == false)) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                contentColor = if (navExpanded || (currentRoute in listOf("photos", "albums", "map") && selectedIsSearch == false)) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                containerColor = if (selectedIsSearch) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                contentColor = if (selectedIsSearch) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
             ),
         ) {
-            Icon(
-                when (currentRoute) {
-                    "albums" -> Icons.Filled.Collections
-                    "map" -> Icons.Filled.Map
-                    else -> Icons.Filled.Photo
-                },
-                contentDescription = "Navigation"
-            )
+            Icon(Icons.Filled.Search, contentDescription = "Search")
         }
     }
 }

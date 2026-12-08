@@ -111,7 +111,7 @@ fun PhotosScreen(
     onAutoRefresh: () -> Unit,
     onConnectClick: () -> Unit,
     onItemClick: (MediaItem) -> Unit,
-    bottomControls: @Composable () -> Unit = {},
+    bottomControls: @Composable (@Composable () -> Unit) -> Unit = { it() },
 ) {
     val compact = com.cloestro.kdrivegallery.ui.isCompactScreen()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -301,20 +301,21 @@ fun PhotosScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (showModeBar && authState.isSignedIn && items.isNotEmpty()) {
-                LibraryModeBar(
-                    mode = mode,
-                    onModeChange = { next ->
-                        onModeNameChange(next.name)
-                        when (next) {
-                            LibraryMode.Years -> clearDateFilter()
-                            LibraryMode.Months -> filterMonth = 0
-                            LibraryMode.All -> clearDateFilter()
-                        }
-                    },
-                )
+            bottomControls {
+                if (showModeBar && authState.isSignedIn && items.isNotEmpty()) {
+                    LibraryModeBar(
+                        mode = mode,
+                        onModeChange = { next ->
+                            onModeNameChange(next.name)
+                            when (next) {
+                                LibraryMode.Years -> clearDateFilter()
+                                LibraryMode.Months -> filterMonth = 0
+                                LibraryMode.All -> clearDateFilter()
+                            }
+                        },
+                    )
+                }
             }
-            bottomControls()
         }
         }
     }
