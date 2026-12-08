@@ -114,7 +114,7 @@ fun PhotosScreen(
     bottomControls: @Composable (@Composable () -> Unit) -> Unit = { it() },
 ) {
     val compact = com.cloestro.kdrivegallery.ui.isCompactScreen()
-    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     // No automatic sync on app start: user can pull-to-refresh or tap refresh.
     // This avoids unnecessary network/battery use and makes sync state predictable.
@@ -202,7 +202,7 @@ fun PhotosScreen(
             androidx.compose.material3.pulltorefresh.PullToRefreshBox(
                 isRefreshing = isLoading,
                 onRefresh = { if (authState.isSignedIn) onRefresh() },
-                modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
+                modifier = Modifier.fillMaxSize(),
             ) {
                 when {
                     !authState.isSignedIn -> EmptyState(
@@ -284,7 +284,6 @@ fun PhotosScreen(
                                         filterMonth = 0
                                         onModeNameChange(LibraryMode.Months.name)
                                     },
-                                    modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                                 )
                             }
                         }
@@ -403,11 +402,11 @@ private fun AllPhotosGrid(
     }
     val showJumpToTop = gridState.firstVisibleItemIndex > 12
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = modifier.fillMaxSize()) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(3),
             state = gridState,
-            modifier = modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = 2.dp, bottom = 100.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -516,7 +515,7 @@ private fun <K> CollectionGrid(
 ) {
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 10.dp, end = 10.dp, bottom = 100.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
