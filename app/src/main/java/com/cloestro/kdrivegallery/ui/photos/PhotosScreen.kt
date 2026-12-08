@@ -50,6 +50,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -114,7 +115,7 @@ fun PhotosScreen(
     bottomControls: @Composable (@Composable () -> Unit) -> Unit = { it() },
 ) {
     val compact = com.cloestro.kdrivegallery.ui.isCompactScreen()
-    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     // No automatic sync on app start: user can pull-to-refresh or tap refresh.
     // This avoids unnecessary network/battery use and makes sync state predictable.
@@ -147,10 +148,12 @@ fun PhotosScreen(
         filterMonth = 0
     }
 
+    var showHeader by rememberSaveable { mutableStateOf(true) }
+
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
+            AnimatedVisibility(visible = showHeader, enter = fadeIn(), exit = fadeOut()) {
             TopAppBar(
                 title = {
                     Column {
@@ -184,6 +187,7 @@ fun PhotosScreen(
                 },
                 colors = TopAppBarDefaults.topAppBarColors(),
             )
+            }
         },
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize().padding(top = innerPadding.calculateTopPadding())) {
@@ -253,6 +257,7 @@ fun PhotosScreen(
                                 LibraryMode.All -> AllPhotosGrid(
                                     items = filtered,
                                     onItemClick = onItemClick,
+                                    onHeaderVisible = { showHeader = it },
                                 )
 
                                 LibraryMode.Months -> CollectionGrid(
@@ -269,6 +274,7 @@ fun PhotosScreen(
                                         filterMonth = key.monthValue
                                         onModeNameChange(LibraryMode.All.name)
                                     },
+                                    onHeaderVisible = { showHeader = it },
                                 )
 
                                 LibraryMode.Years -> CollectionGrid(
@@ -285,6 +291,7 @@ fun PhotosScreen(
                                         filterMonth = 0
                                         onModeNameChange(LibraryMode.Months.name)
                                     },
+                                    onHeaderVisible = { showHeader = it },
                                 )
                             }
                         }
@@ -394,6 +401,7 @@ private fun AllPhotosGrid(
     items: List<MediaItem>,
     onItemClick: (MediaItem) -> Unit,
     modifier: Modifier = Modifier,
+    onHeaderVisible: (Boolean) -> Unit = {},
 ) {
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     val scope = rememberCoroutineScope()
@@ -402,6 +410,21 @@ private fun AllPhotosGrid(
         items[index].takenAt.toLocalDate()
     }
     val showJumpToTop = gridState.firstVisibleItemIndex > 12
+    var prevIndex by remember { mutableIntStateOf(0) }
+    var prevOffset by remember { mutableIntStateOf(0) }
+    LaunchedEffect(gridState.firstVisibleItemIndex, gridState.firstVisibleItemScrollOffset) {
+        val index = gridState.firstVisibleItemIndex
+        val offset = gridState.firstVisibleItemScrollOffset
+        val scrollingDown = index > prevIndex || (index == prevIndex && offset > prevOffset + 8)
+        val scrollingUp = index < prevIndex || (index == prevIndex && offset < prevOffset - 8)
+        when {
+            index == 0 && offset < 10 -> onHeaderVisible(true)
+            scrollingDown && index > 1 -> onHeaderVisible(false)
+            scrollingUp -> onHeaderVisible(true)
+        }
+        prevIndex = index
+        prevOffset = offset
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         LazyVerticalGrid(
@@ -513,10 +536,28 @@ private fun <K> CollectionGrid(
     subtitle: (K, Int) -> String,
     onSelect: (K) -> Unit,
     modifier: Modifier = Modifier,
+    onHeaderVisible: (Boolean) -> Unit = {},
 ) {
+    val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    var prevIndex by remember { mutableIntStateOf(0) }
+    var prevOffset by remember { mutableIntStateOf(0) }
+    LaunchedEffect(gridState.firstVisibleItemIndex, gridState.firstVisibleItemScrollOffset) {
+        val index = gridState.firstVisibleItemIndex
+        val offset = gridState.firstVisibleItemScrollOffset
+        val scrollingDown = index > prevIndex || (index == prevIndex && offset > prevOffset + 8)
+        val scrollingUp = index < prevIndex || (index == prevIndex && offset < prevOffset - 8)
+        when {
+            index == 0 && offset < 10 -> onHeaderVisible(true)
+            scrollingDown && index > 1 -> onHeaderVisible(false)
+            scrollingUp -> onHeaderVisible(true)
+        }
+        prevIndex = index
+        prevOffset = offset
+    }
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
-        modifier = Modifier.fillMaxSize(),
+        state = gridState,
+        modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 10.dp, end = 10.dp, bottom = 100.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
