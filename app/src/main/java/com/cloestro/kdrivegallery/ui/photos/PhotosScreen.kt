@@ -114,7 +114,7 @@ fun PhotosScreen(
     bottomControls: @Composable (@Composable () -> Unit) -> Unit = { it() },
 ) {
     val compact = com.cloestro.kdrivegallery.ui.isCompactScreen()
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
     // No automatic sync on app start: user can pull-to-refresh or tap refresh.
     // This avoids unnecessary network/battery use and makes sync state predictable.
@@ -148,6 +148,7 @@ fun PhotosScreen(
     }
 
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
