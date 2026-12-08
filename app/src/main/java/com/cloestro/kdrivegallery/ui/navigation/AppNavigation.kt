@@ -3,7 +3,10 @@ package com.cloestro.kdrivegallery.ui.navigation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Collections
@@ -14,7 +17,11 @@ import androidx.compose.material.icons.outlined.Collections
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Photo
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -23,6 +30,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -79,6 +89,9 @@ fun AppNavigation() {
     val isViewer = currentDestination?.route?.startsWith("viewer") == true
     val compact = com.cloestro.kdrivegallery.ui.isCompactScreen()
 
+    var navExpanded by rememberSaveable { mutableStateOf(false) }
+    var photosModeName by rememberSaveable { mutableStateOf(com.cloestro.kdrivegallery.ui.photos.LibraryMode.All.name) }
+
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize().padding(top = innerPadding.calculateTopPadding())) {
             NavHost(
@@ -97,10 +110,36 @@ fun AppNavigation() {
                         isLoading = uiState.isLoading,
                         error = uiState.error,
                         progressMessage = uiState.progressMessage,
+                        modeName = photosModeName,
+                        onModeNameChange = { photosModeName = it },
+                        showModeBar = (navExpanded == false),
                         onRefresh = vm::refresh,
                         onAutoRefresh = vm::autoRefresh,
                         onConnectClick = { navController.navigate("connect") },
                         onItemClick = { item -> navController.navigate("viewer/${item.id}") },
+                        bottomControls = {
+                            BottomControls(
+                                currentRoute = currentDestination?.route,
+                                navExpanded = navExpanded,
+                                onToggleExpanded = { navExpanded = (navExpanded == false) },
+                                onSearch = {
+                                    navExpanded = false
+                                    navController.navigate("search") {
+                                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                },
+                                onNavigate = { route ->
+                                    navExpanded = false
+                                    navController.navigate(route) {
+                                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                },
+                            )
+                        },
                     )
                 }
                 composable("albums") {
@@ -149,40 +188,124 @@ fun AppNavigation() {
                 }
             }
 
-            if (showBottomBar && !isViewer) {
-                Surface(
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.58f),
-                    tonalElevation = 2.dp,
-                    shadowElevation = 2.dp,
-                    shape = RoundedCornerShape(28.dp),
+            if (showBottomBar && isViewer == false && currentDestination?.route != "photos") {
+                Row(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                        .padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    NavigationBar(
-                        containerColor = Color.Transparent,
-                        tonalElevation = 0.dp,
-                        windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
+                    BottomControls(
+                        currentRoute = currentDestination?.route,
+                        navExpanded = navExpanded,
+                        onToggleExpanded = { navExpanded = (navExpanded == false) },
+                        onSearch = {
+                            navExpanded = false
+                            navController.navigate("search") {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        onNavigate = { route ->
+                            navExpanded = false
+                            navController.navigate(route) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun BottomControls(
+    currentRoute: String?,
+    navExpanded: Boolean,
+    onToggleExpanded: () -> Unit,
+    onSearch: () -> Unit,
+    onNavigate: (String) -> Unit,
+) {
+    val selectedIsSearch = currentRoute == "search"
+
+    // Search floating button
+    Surface(
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+        tonalElevation = 2.dp,
+        shadowElevation = 2.dp,
+        shape = RoundedCornerShape(50),
+    ) {
+        FilledTonalIconButton(
+            onClick = onSearch,
+            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = if (selectedIsSearch) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                contentColor = if (selectedIsSearch) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+            ),
+        ) {
+            Icon(Icons.Filled.Search, contentDescription = "Search")
+        }
+    }
+
+    // Nav expand button / expanded nav pill
+    AnimatedVisibility(visible = navExpanded) {
+        Surface(
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+            tonalElevation = 2.dp,
+            shadowElevation = 2.dp,
+            shape = RoundedCornerShape(50),
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val items = listOf(
+                    Triple("photos", Icons.Filled.Photo, Icons.Outlined.Photo),
+                    Triple("albums", Icons.Filled.Collections, Icons.Outlined.Collections),
+                    Triple("map", Icons.Filled.Map, Icons.Outlined.Map),
+                )
+                items.forEach { (route, selectedIcon, unselectedIcon) ->
+                    val selected = currentRoute == route
+                    FilledTonalIconButton(
+                        onClick = { onNavigate(route) },
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                            contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                        ),
                     ) {
-                        destinations.forEach { dest ->
-                            val selected = currentDestination?.hierarchy?.any { it.route == dest.route } == true
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = {
-                                    navController.navigate(dest.route) {
-                                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                },
-                                icon = { Icon(if (selected) dest.selectedIcon else dest.unselectedIcon, contentDescription = stringResource(dest.labelRes)) },
-                                label = { Text(stringResource(dest.labelRes), maxLines = 1) },
-                                alwaysShowLabel = !compact,
-                            )
-                        }
+                        Icon(if (selected) selectedIcon else unselectedIcon, contentDescription = route)
                     }
                 }
             }
+        }
+    }
+
+    Surface(
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+        tonalElevation = 2.dp,
+        shadowElevation = 2.dp,
+        shape = RoundedCornerShape(50),
+    ) {
+        FilledTonalIconButton(
+            onClick = onToggleExpanded,
+            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = if (navExpanded || (currentRoute in listOf("photos", "albums", "map") && selectedIsSearch == false)) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                contentColor = if (navExpanded || (currentRoute in listOf("photos", "albums", "map") && selectedIsSearch == false)) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+            ),
+        ) {
+            Icon(
+                when (currentRoute) {
+                    "albums" -> Icons.Filled.Collections
+                    "map" -> Icons.Filled.Map
+                    else -> Icons.Filled.Photo
+                },
+                contentDescription = "Navigation"
+            )
         }
     }
 }

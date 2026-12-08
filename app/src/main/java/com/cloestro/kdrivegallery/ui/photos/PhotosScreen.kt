@@ -76,7 +76,7 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private enum class LibraryMode(val label: String) {
+enum class LibraryMode(val label: String) {
     Years("Years"),
     Months("Months"),
     All("All"),
@@ -104,10 +104,14 @@ fun PhotosScreen(
     isLoading: Boolean,
     error: String?,
     progressMessage: String? = null,
+    modeName: String = LibraryMode.All.name,
+    onModeNameChange: (String) -> Unit = {},
+    showModeBar: Boolean = true,
     onRefresh: () -> Unit,
     onAutoRefresh: () -> Unit,
     onConnectClick: () -> Unit,
     onItemClick: (MediaItem) -> Unit,
+    bottomControls: @Composable () -> Unit = {},
 ) {
     val compact = com.cloestro.kdrivegallery.ui.isCompactScreen()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -115,7 +119,6 @@ fun PhotosScreen(
     // No automatic sync on app start: user can pull-to-refresh or tap refresh.
     // This avoids unnecessary network/battery use and makes sync state predictable.
 
-    var modeName by rememberSaveable { mutableStateOf(LibraryMode.All.name) }
     var filterName by rememberSaveable { mutableStateOf(MediaFilter.All.name) }
     var filterYear by rememberSaveable { mutableStateOf(0) }
     var filterMonth by rememberSaveable { mutableStateOf(0) }
@@ -263,7 +266,7 @@ fun PhotosScreen(
                                     onSelect = { key ->
                                         filterYear = key.year
                                         filterMonth = key.monthValue
-                                        modeName = LibraryMode.All.name
+                                        onModeNameChange(LibraryMode.All.name)
                                     },
                                 )
 
@@ -279,7 +282,7 @@ fun PhotosScreen(
                                     onSelect = { year ->
                                         filterYear = year
                                         filterMonth = 0
-                                        modeName = LibraryMode.Months.name
+                                        onModeNameChange(LibraryMode.Months.name)
                                     },
                                 )
                             }
@@ -289,21 +292,29 @@ fun PhotosScreen(
                 }
             }
         }
-        if (authState.isSignedIn && items.isNotEmpty()) {
-            LibraryModeBar(
-                mode = mode,
-                onModeChange = { next ->
-                    modeName = next.name
-                    when (next) {
-                        LibraryMode.Years -> clearDateFilter()
-                        LibraryMode.Months -> filterMonth = 0
-                        LibraryMode.All -> clearDateFilter()
-                    }
-                },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(start = 16.dp, end = 16.dp, bottom = 86.dp),
-            )
+
+
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(start = 12.dp, end = 12.dp, bottom = 86.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (showModeBar && authState.isSignedIn && items.isNotEmpty()) {
+                LibraryModeBar(
+                    mode = mode,
+                    onModeChange = { next ->
+                        onModeNameChange(next.name)
+                        when (next) {
+                            LibraryMode.Years -> clearDateFilter()
+                            LibraryMode.Months -> filterMonth = 0
+                            LibraryMode.All -> clearDateFilter()
+                        }
+                    },
+                )
+            }
+            bottomControls()
         }
         }
     }
