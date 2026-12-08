@@ -226,6 +226,7 @@ fun PhotosScreen(
 
                 else -> {
                     Column(modifier = Modifier.fillMaxSize()) {
+                        AnimatedVisibility(visible = showHeader, enter = fadeIn(), exit = fadeOut()) {
                         FilterRow(
                             mediaFilter = mediaFilter,
                             onMediaFilter = { filterName = it.name },
@@ -241,6 +242,7 @@ fun PhotosScreen(
                                 clearDateFilter()
                             },
                         )
+                        }
 
                         if (filtered.isEmpty()) {
                             EmptyState(
