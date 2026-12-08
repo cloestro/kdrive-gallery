@@ -217,70 +217,72 @@ fun PhotosScreen(
                 )
 
                 else -> {
-                    FilterRow(
-                        mediaFilter = mediaFilter,
-                        onMediaFilter = { filterName = it.name },
-                        filterYear = filterYear,
-                        filterMonth = filterMonth,
-                        onClearYear = {
-                            filterYear = 0
-                            filterMonth = 0
-                        },
-                        onClearMonth = { filterMonth = 0 },
-                        onClearAll = {
-                            filterName = MediaFilter.All.name
-                            clearDateFilter()
-                        },
-                    )
-
-                    if (filtered.isEmpty()) {
-                        EmptyState(
-                            title = "No matching photos",
-                            body = "Nothing matches the current filters.",
-                            action = "Clear filters",
-                            onAction = {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        FilterRow(
+                            mediaFilter = mediaFilter,
+                            onMediaFilter = { filterName = it.name },
+                            filterYear = filterYear,
+                            filterMonth = filterMonth,
+                            onClearYear = {
+                                filterYear = 0
+                                filterMonth = 0
+                            },
+                            onClearMonth = { filterMonth = 0 },
+                            onClearAll = {
                                 filterName = MediaFilter.All.name
                                 clearDateFilter()
                             },
                         )
-                    } else {
-                        when (mode) {
-                            LibraryMode.All -> AllPhotosGrid(
-                                items = filtered,
-                                onItemClick = onItemClick,
-                            )
 
-                            LibraryMode.Months -> CollectionGrid(
-                                entries = remember(filtered, filterYear) {
-                                    filtered.groupBy { YearMonth.from(it.takenAt) }
-                                        .entries
-                                        .sortedByDescending { it.key }
-                                },
-                                cardAspect = 1f,
-                                title = { key -> key.format(MONTH_NAME) },
-                                subtitle = { key, count -> "${key.year}  ·  ${countLabel(count)}" },
-                                onSelect = { key ->
-                                    filterYear = key.year
-                                    filterMonth = key.monthValue
-                                    modeName = LibraryMode.All.name
+                        if (filtered.isEmpty()) {
+                            EmptyState(
+                                title = "No matching photos",
+                                body = "Nothing matches the current filters.",
+                                action = "Clear filters",
+                                onAction = {
+                                    filterName = MediaFilter.All.name
+                                    clearDateFilter()
                                 },
                             )
+                        } else {
+                            when (mode) {
+                                LibraryMode.All -> AllPhotosGrid(
+                                    items = filtered,
+                                    onItemClick = onItemClick,
+                                )
 
-                            LibraryMode.Years -> CollectionGrid(
-                                entries = remember(filtered) {
-                                    filtered.groupBy { it.takenAt.year }
-                                        .entries
-                                        .sortedByDescending { it.key }
-                                },
-                                cardAspect = 0.82f,
-                                title = { year -> year.toString() },
-                                subtitle = { _, count -> countLabel(count) },
-                                onSelect = { year ->
-                                    filterYear = year
-                                    filterMonth = 0
-                                    modeName = LibraryMode.Months.name
-                                },
-                            )
+                                LibraryMode.Months -> CollectionGrid(
+                                    entries = remember(filtered, filterYear) {
+                                        filtered.groupBy { YearMonth.from(it.takenAt) }
+                                            .entries
+                                            .sortedByDescending { it.key }
+                                    },
+                                    cardAspect = 1f,
+                                    title = { key -> key.format(MONTH_NAME) },
+                                    subtitle = { key, count -> "${key.year}  ·  ${countLabel(count)}" },
+                                    onSelect = { key ->
+                                        filterYear = key.year
+                                        filterMonth = key.monthValue
+                                        modeName = LibraryMode.All.name
+                                    },
+                                )
+
+                                LibraryMode.Years -> CollectionGrid(
+                                    entries = remember(filtered) {
+                                        filtered.groupBy { it.takenAt.year }
+                                            .entries
+                                            .sortedByDescending { it.key }
+                                    },
+                                    cardAspect = 0.82f,
+                                    title = { year -> year.toString() },
+                                    subtitle = { _, count -> countLabel(count) },
+                                    onSelect = { year ->
+                                        filterYear = year
+                                        filterMonth = 0
+                                        modeName = LibraryMode.Months.name
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -295,7 +297,7 @@ fun PhotosScreen(
                     when (next) {
                         LibraryMode.Years -> clearDateFilter()
                         LibraryMode.Months -> filterMonth = 0
-                        LibraryMode.All -> Unit
+                        LibraryMode.All -> clearDateFilter()
                     }
                 },
                 modifier = Modifier
@@ -378,6 +380,7 @@ private fun FilterRow(
 private fun AllPhotosGrid(
     items: List<MediaItem>,
     onItemClick: (MediaItem) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     val scope = rememberCoroutineScope()
@@ -387,7 +390,7 @@ private fun AllPhotosGrid(
     }
     val showJumpToTop = gridState.firstVisibleItemIndex > 12
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = modifier.fillMaxSize()) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(3),
             state = gridState,
@@ -496,6 +499,7 @@ private fun <K> CollectionGrid(
     title: (K) -> String,
     subtitle: (K, Int) -> String,
     onSelect: (K) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
