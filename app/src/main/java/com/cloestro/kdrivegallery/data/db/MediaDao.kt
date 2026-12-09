@@ -41,6 +41,9 @@ interface MediaDao {
     @Query("SELECT * FROM media WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): MediaEntity?
 
+    @Query("SELECT * FROM media WHERE id IN (:ids)")
+    suspend fun getByIds(ids: List<String>): List<MediaEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(items: List<MediaEntity>)
 

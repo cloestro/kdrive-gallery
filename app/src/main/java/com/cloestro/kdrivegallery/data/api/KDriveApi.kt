@@ -33,6 +33,18 @@ interface KDriveApi {
         @Query("cursor") cursor: String? = null,
     ): KDriveApiResponse<List<KDriveFile>>
 
+    /**
+     * List files recently modified across the whole drive (newest first).
+     * Useful for quick incremental sync.
+     */
+    @GET("3/drive/{driveId}/files/last_modified")
+    suspend fun listLastModified(
+        @Path("driveId") driveId: Int,
+        @Query(value = "with", encoded = true) with: String = FILE_WITH,
+        @Query("limit") limit: Int = 200,
+        @Query("cursor") cursor: String? = null,
+    ): KDriveApiResponse<List<KDriveFile>>
+
     @GET("3/drive/{driveId}/files/{fileId}")
     suspend fun getFile(
         @Path("driveId") driveId: Int,

@@ -254,7 +254,95 @@ class MediaRepository(
         found
     }
 
+    /**
+     * Fast sync: fetch recently modified files from the whole drive and upsert them.
+     * This is much faster than a full tree scan for large libraries and is enough to
+     * pick up newly added photos.
+     */
+    suspend fun quickSyncRecent(onProgress: (found: Int) -> Unit = {}): Result<Int> = runCatching {
+        val state = authRepository.state.value
+        if (!state.isSignedIn || state.driveId == 0) error("Not connected")
+        val lastSync = state.lastSyncEpochMs
+        val primaryFolderId = state.folderIds.firstOrNull() ?: state.folderId
+
+        val pending = ArrayList<MediaEntity>(BATCH_SIZE)
+        var found = 0
+        var cursor: String? = null
+        var pages = 0
+        val cutoffMs = if (lastSync > 0) lastSync - 2L * 24L * 60L * 60L * 1000L else 0L
+
+        suspend fun flush() {
+            if (pending.isEmpty()) return
+            val ids = pending.map { it.id }
+            val existing = ids.chunked(500).flatMap { mediaDao.getByIds(it) }.associateBy { it.id }
+            val merged = pending.map { entity ->
+                val old = existing[entity.id]
+                if (old != null) {
+                    entity.copy(
+                        folderId = old.folderId,
+                        latitude = old.latitude,
+                        longitude = old.longitude,
+                        locationIndexed = old.locationIndexed,
+                    )
+                } else {
+                    entity
+                }
+            }
+            mediaDao.upsertAll(merged)
+            pending.clear()
+            onProgress(found)
+        }
+
+        while (pages < QUICK_MAX_PAGES) {
+            val response = api.listLastModified(
+                driveId = state.driveId,
+                with = KDriveApi.FILE_WITH,
+                limit = PAGE_SIZE,
+                cursor = cursor,
+            )
+            response.requireSuccess()
+            val items = response.data.orEmpty()
+            if (items.isEmpty()) break
+
+            var oldestSeenMs = Long.MAX_VALUE
+            for (file in items) {
+                if (!file.isSupportedMedia()) continue
+                val tsSec = (file.lastModifiedAt ?: file.createdAt ?: 0L)
+                val tsMs = if (tsSec > 0) tsSec * 1000L else 0L
+                if (tsMs > 0 && tsMs < oldestSeenMs) oldestSeenMs = tsMs
+                pending += file.toEntity(state.driveId, primaryFolderId)
+                found++
+                if (pending.size >= BATCH_SIZE) flush()
+            }
+            flush()
+            pages++
+
+            if (lastSync > 0 && oldestSeenMs < cutoffMs) break
+
+            val next = response.cursor
+            if (!response.hasMore || next.isNullOrBlank() || next == cursor) break
+            cursor = next
+        }
+
+        flush()
+        authRepository.markSyncedNow()
+        found
+    }
+
     suspend fun refreshCurrentFolder(onProgress: (found: Int) -> Unit = {}): Result<Int> {
+        val state = authRepository.state.value
+        if (!state.isSignedIn || state.driveId == 0) {
+            return Result.failure(IllegalStateException("Not connected"))
+        }
+        // Fast path for large libraries: pick up recently modified files quickly.
+        if (state.lastSyncEpochMs > 0) {
+            return quickSyncRecent(onProgress)
+        }
+        return fullRefreshCurrentFolder(onProgress)
+    }
+
+    /** Full tree scan. Slower, but detects deletions/moves and does a complete resync. */
+    suspend fun fullRefreshCurrentFolder(onProgress: (found: Int) -> Unit = {}): Result<Int> {
         val state = authRepository.state.value
         if (!state.isSignedIn || state.driveId == 0) {
             return Result.failure(IllegalStateException("Not connected"))
@@ -369,6 +457,7 @@ class MediaRepository(
         private const val PAGE_SIZE = 500
         private const val BATCH_SIZE = 250
         private const val MAX_PAGES = 200
+        private const val QUICK_MAX_PAGES = 10
         private const val DISCOVERY_MAX_PAGES = 10
         private const val MAX_TOP_LEVEL_DIRS = 200
         private const val PHOTOS_FOLDER_NAME = "Photos"
