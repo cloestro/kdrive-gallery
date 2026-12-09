@@ -156,6 +156,17 @@ fun AppNavigation() {
                     val authState by container.authRepository.state.collectAsStateWithLifecycle()
                     val connectVm: ConnectViewModel = viewModel(factory = factory)
                     val connectState by connectVm.uiState.collectAsStateWithLifecycle()
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    val fullSyncPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+                        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+                    ) { granted ->
+                        com.cloestro.kdrivegallery.data.sync.SyncWorker.enqueue(context)
+                        android.widget.Toast.makeText(
+                            context,
+                            if (granted) "Full sync started in background." else "Full sync started (notification permission denied).",
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                    }
                     ConnectScreen(
                         authState = authState,
                         isConnecting = connectState.isConnecting,
@@ -164,6 +175,19 @@ fun AppNavigation() {
                         onConnect = connectVm::connect,
                         onRediscover = connectVm::rediscover,
                         onChangeFolder = { navController.navigate("folder_picker") },
+                        onFullSync = {
+                            val needsPermission = android.os.Build.VERSION.SDK_INT >= 33 &&
+                                androidx.core.content.ContextCompat.checkSelfPermission(
+                                    context,
+                                    android.Manifest.permission.POST_NOTIFICATIONS,
+                                ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                            if (needsPermission) {
+                                fullSyncPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                com.cloestro.kdrivegallery.data.sync.SyncWorker.enqueue(context)
+                                android.widget.Toast.makeText(context, "Full sync started in background.", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        },
                         onSignOut = {
                             connectVm.clearMessages()
                             container.authRepository.signOut()

@@ -47,6 +47,7 @@ fun ConnectScreen(
     onConnect: (token: String) -> Unit,
     onRediscover: () -> Unit,
     onChangeFolder: () -> Unit,
+    onFullSync: () -> Unit,
     onSignOut: () -> Unit,
     onDone: () -> Unit,
 ) {
@@ -155,6 +156,19 @@ fun ConnectScreen(
                 ) {
                     Text("Choose another folder")
                 }
+
+                OutlinedButton(
+                    onClick = onFullSync,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = authState.isSignedIn && authState.driveId != 0,
+                ) {
+                    Text("Full sync (background)")
+                }
+                Text(
+                    text = "Full sync scans all folders and also cleans up deleted/moved photos. It runs as a background job with a notification and can continue when the screen is off. If you force-close the app, Android may delay it.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
 
                 OutlinedButton(
                     onClick = onSignOut,
