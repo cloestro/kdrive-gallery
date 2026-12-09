@@ -211,7 +211,7 @@ fun MapScreen(factory: androidx.lifecycle.ViewModelProvider.Factory, onItemClick
                         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
                     ) {
                         Text(
-                            text = if (pendingCount > 0) "Scan your photos to find GPS locations." else "No photos with GPS location were found.",
+                            text = if (pendingCount > 0) "Scan your photos to read EXIF date and GPS location." else "No photos with GPS location were found.",
                             modifier = Modifier.padding(16.dp),
                             style = MaterialTheme.typography.bodyMedium,
                         )
@@ -219,45 +219,67 @@ fun MapScreen(factory: androidx.lifecycle.ViewModelProvider.Factory, onItemClick
                 }
             }
 
-            // Compact status overlay
-            Surface(
+            // Compact status overlay (stacked to avoid overlap on small screens)
+            Column(
                 modifier = Modifier.align(Alignment.TopStart).padding(horizontal = if (compact) 10.dp else 20.dp, vertical = if (compact) 8.dp else 14.dp),
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
-                tonalElevation = 2.dp,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                    tonalElevation = 2.dp,
                 ) {
-                    Text(
-                        text = "$locatedCount photo${if (locatedCount == 1) "" else "s"}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    if (uiState.isIndexing || isBackgroundIndexing) {
-                        CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
-                    }
-                    if (pendingCount > 0 || locatedCount == 0) {
-                        TextButton(onClick = { startScan(false) }, enabled = !(uiState.isIndexing || isBackgroundIndexing), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
-                            Text(when { isBackgroundIndexing -> "Scanning…" ; locatedCount == 0 -> "Scan" ; else -> "Scan more" }, style = MaterialTheme.typography.labelMedium)
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "$locatedCount photo${if (locatedCount == 1) "" else "s"}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (uiState.isIndexing || isBackgroundIndexing) {
+                            CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
                         }
-                    } else {
-                        TextButton(onClick = { startScan(true) }, enabled = !(uiState.isIndexing || isBackgroundIndexing), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
-                            Text("Rescan", style = MaterialTheme.typography.labelMedium)
+                        if (pendingCount > 0 || locatedCount == 0) {
+                            TextButton(
+                                onClick = { startScan(false) },
+                                enabled = !(uiState.isIndexing || isBackgroundIndexing),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            ) {
+                                Text(
+                                    when {
+                                        isBackgroundIndexing -> "Scanning…"
+                                        locatedCount == 0 -> "Scan EXIF"
+                                        else -> "Scan more"
+                                    },
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            }
+                        } else {
+                            TextButton(
+                                onClick = { startScan(true) },
+                                enabled = !(uiState.isIndexing || isBackgroundIndexing),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            ) {
+                                Text("Rescan", style = MaterialTheme.typography.labelMedium)
+                            }
                         }
                     }
                 }
-            }
 
-            uiState.message?.let {
-                Surface(
-                    modifier = Modifier.align(Alignment.TopCenter).padding(top = if (compact) 56.dp else 64.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
-                ) {
-                    Text(it, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                uiState.message?.let {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                    ) {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    }
                 }
             }
 

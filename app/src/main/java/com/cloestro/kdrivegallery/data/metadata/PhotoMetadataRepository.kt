@@ -112,10 +112,11 @@ class PhotoMetadataRepository(
         val rawDate = exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)
             ?: exif.getAttribute(ExifInterface.TAG_DATETIME_DIGITIZED)
             ?: exif.getAttribute(ExifInterface.TAG_DATETIME)
+        val exifDate = parseExifDate(rawDate)
 
         PhotoMetadata(
             name = item.name,
-            takenAt = parseExifDate(rawDate) ?: item.takenAt,
+            takenAt = exifDate ?: item.takenAt,
             make = exif.getAttribute(ExifInterface.TAG_MAKE).clean(),
             model = exif.getAttribute(ExifInterface.TAG_MODEL).clean(),
             lens = (exif.getAttribute(ExifInterface.TAG_LENS_MODEL)
@@ -130,6 +131,7 @@ class PhotoMetadataRepository(
             latitude = if (hasGps) gps[0].toDouble() else null,
             longitude = if (hasGps) gps[1].toDouble() else null,
             hasExif = true,
+            takenAtFromExif = exifDate != null,
         )
     }.getOrNull()
 

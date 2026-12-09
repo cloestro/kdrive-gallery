@@ -22,5 +22,6 @@ data class MediaEntity(
     val folderId: Long,
     val latitude: Double? = null,
     val longitude: Double? = null,
-    val locationIndexed: Boolean = false,
+    /** True once EXIF metadata has been read (date/location), even if none was found. */
+    val exifIndexed: Boolean = false,
 )

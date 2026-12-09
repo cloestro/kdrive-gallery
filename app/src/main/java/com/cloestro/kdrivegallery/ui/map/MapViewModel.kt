@@ -51,7 +51,7 @@ class MapViewModel(
 
     val pendingCount: StateFlow<Int> = authState
         .flatMapLatest { state ->
-            if (state.isSignedIn && state.driveId != 0) repository.observePendingLocationCount(state.driveId)
+            if (state.isSignedIn && state.driveId != 0) repository.observePendingExifCount(state.driveId)
             else flowOf(0)
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
@@ -66,21 +66,33 @@ class MapViewModel(
     private val _uiState = MutableStateFlow(MapUiState())
     val uiState: StateFlow<MapUiState> = _uiState
 
+    init {
+        viewModelScope.launch {
+            var wasRunning = false
+            isBackgroundIndexing.collect { running ->
+                if (wasRunning && !running) {
+                    _uiState.value = _uiState.value.copy(message = null)
+                }
+                wasRunning = running
+            }
+        }
+    }
+
     fun indexLocations() {
         val state = authState.value
         if (!state.isSignedIn || state.driveId == 0) return
         // Run in background via WorkManager so it continues if the user leaves the screen.
         LocationIndexWorker.enqueue(appContext)
-        _uiState.value = MapUiState(isIndexing = false, message = "Location scan running in background…")
+        _uiState.value = MapUiState(isIndexing = false, message = "Metadata scan running in background…")
     }
 
     fun rescanLocations() {
         val state = authState.value
         if (!state.isSignedIn || state.driveId == 0) return
         viewModelScope.launch {
-            repository.resetLocationIndex(state.driveId)
+            repository.resetExifIndex(state.driveId)
             LocationIndexWorker.enqueue(appContext)
-            _uiState.value = MapUiState(isIndexing = false, message = "Rescanning photo locations in background…")
+            _uiState.value = MapUiState(isIndexing = false, message = "Rescanning photo metadata in background…")
         }
     }
 }

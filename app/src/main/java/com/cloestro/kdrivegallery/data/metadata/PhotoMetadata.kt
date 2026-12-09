@@ -24,6 +24,7 @@ data class PhotoMetadata(
     val latitude: Double? = null,
     val longitude: Double? = null,
     val hasExif: Boolean = false,
+    val takenAtFromExif: Boolean = false,
 ) {
     val hasLocation: Boolean
         get() = latitude != null && longitude != null

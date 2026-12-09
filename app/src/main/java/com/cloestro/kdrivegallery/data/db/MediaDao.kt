@@ -68,18 +68,20 @@ interface MediaDao {
     @Query("SELECT * FROM media WHERE driveId = :driveId AND latitude IS NOT NULL AND longitude IS NOT NULL ORDER BY takenAtEpochMs DESC")
     fun observeLocated(driveId: Int): kotlinx.coroutines.flow.Flow<List<MediaEntity>>
 
-    @Query("SELECT * FROM media WHERE driveId = :driveId AND isVideo = 0 AND locationIndexed = 0 ORDER BY takenAtEpochMs DESC LIMIT :limit")
-    suspend fun getUnindexedForLocation(driveId: Int, limit: Int): List<MediaEntity>
+    @Query("SELECT * FROM media WHERE driveId = :driveId AND isVideo = 0 AND exifIndexed = 0 ORDER BY takenAtEpochMs DESC LIMIT :limit")
+    suspend fun getUnindexedForExif(driveId: Int, limit: Int): List<MediaEntity>
 
-    @Query("UPDATE media SET latitude = :latitude, longitude = :longitude, locationIndexed = 1 WHERE id = :id")
-    suspend fun updateLocation(id: String, latitude: Double?, longitude: Double?)
+    @Query(
+        "UPDATE media SET latitude = :latitude, longitude = :longitude, takenAtEpochMs = :takenAtEpochMs, exifIndexed = 1 WHERE id = :id",
+    )
+    suspend fun updateExif(id: String, latitude: Double?, longitude: Double?, takenAtEpochMs: Long)
 
     @Query("SELECT COUNT(*) FROM media WHERE driveId = :driveId AND latitude IS NOT NULL AND longitude IS NOT NULL")
     fun observeLocatedCount(driveId: Int): kotlinx.coroutines.flow.Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM media WHERE driveId = :driveId AND isVideo = 0 AND locationIndexed = 0")
-    fun observePendingLocationCount(driveId: Int): kotlinx.coroutines.flow.Flow<Int>
+    @Query("SELECT COUNT(*) FROM media WHERE driveId = :driveId AND isVideo = 0 AND exifIndexed = 0")
+    fun observePendingExifCount(driveId: Int): kotlinx.coroutines.flow.Flow<Int>
 
-    @Query("UPDATE media SET latitude = NULL, longitude = NULL, locationIndexed = 0 WHERE driveId = :driveId AND isVideo = 0")
-    suspend fun resetLocationIndex(driveId: Int)
+    @Query("UPDATE media SET latitude = NULL, longitude = NULL, exifIndexed = 0 WHERE driveId = :driveId AND isVideo = 0")
+    suspend fun resetExifIndex(driveId: Int)
 }

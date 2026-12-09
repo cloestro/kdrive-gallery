@@ -38,32 +38,38 @@ class MediaRepository(
 
     fun observeLocatedCount(driveId: Int): Flow<Int> = mediaDao.observeLocatedCount(driveId)
 
-    fun observePendingLocationCount(driveId: Int): Flow<Int> = mediaDao.observePendingLocationCount(driveId)
+    fun observePendingExifCount(driveId: Int): Flow<Int> = mediaDao.observePendingExifCount(driveId)
 
-    suspend fun resetLocationIndex(driveId: Int) = mediaDao.resetLocationIndex(driveId)
+    suspend fun resetExifIndex(driveId: Int) = mediaDao.resetExifIndex(driveId)
 
     /**
-     * Index GPS location for photos that haven't been checked yet.
-     * This downloads only the first bytes of each original (Range request) and parses EXIF.
+     * Index EXIF metadata (capture date/time and GPS location) for photos not scanned yet.
+     * Downloads only the first bytes of each original (Range request) and parses EXIF.
      * Photos are marked indexed only when EXIF was read successfully; fetch failures are retried later.
      */
-    suspend fun indexLocations(
+    suspend fun indexExifMetadata(
         driveId: Int,
         metadataRepository: com.cloestro.kdrivegallery.data.metadata.PhotoMetadataRepository,
         batchSize: Int = 80,
         onProgress: (indexed: Int) -> Unit = {},
     ): Int {
-        val pending = mediaDao.getUnindexedForLocation(driveId, batchSize)
+        val pending = mediaDao.getUnindexedForExif(driveId, batchSize)
         if (pending.isEmpty()) return 0
         var done = 0
         for (entity in pending) {
             val item = entity.toModel()
             val meta = runCatching { metadataRepository.readMetadataOrNull(item) }.getOrNull()
             if (meta != null) {
-                mediaDao.updateLocation(
+                val takenAtMs = if (meta.takenAtFromExif) {
+                    meta.takenAt.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                } else {
+                    entity.takenAtEpochMs
+                }
+                mediaDao.updateExif(
                     id = entity.id,
                     latitude = meta.latitude,
                     longitude = meta.longitude,
+                    takenAtEpochMs = takenAtMs,
                 )
                 done++
             }
@@ -188,8 +194,9 @@ class MediaRepository(
     ): Result<Int> = runCatching {
         require(authRepository.isSignedIn()) { "Not signed in" }
 
-        val existingLocations = mediaDao.getByFolder(driveId, folderId)
-            .associate { it.id to Triple(it.latitude, it.longitude, it.locationIndexed) }
+        data class ExistingMeta(val latitude: Double?, val longitude: Double?, val exifIndexed: Boolean, val takenAtEpochMs: Long)
+        val existingMeta = mediaDao.getByFolder(driveId, folderId)
+            .associate { it.id to ExistingMeta(it.latitude, it.longitude, it.exifIndexed, it.takenAtEpochMs) }
 
         val seenIds = LinkedHashSet<String>()
         val pending = ArrayList<MediaEntity>(BATCH_SIZE)
@@ -206,9 +213,14 @@ class MediaRepository(
             if (!file.isSupportedMedia()) return
             val base = file.toEntity(driveId, folderId)
             if (!seenIds.add(base.id)) return
-            val old = existingLocations[base.id]
+            val old = existingMeta[base.id]
             val entity = if (old != null) {
-                base.copy(latitude = old.first, longitude = old.second, locationIndexed = old.third)
+                base.copy(
+                    latitude = old.latitude,
+                    longitude = old.longitude,
+                    exifIndexed = old.exifIndexed,
+                    takenAtEpochMs = if (old.exifIndexed) old.takenAtEpochMs else base.takenAtEpochMs,
+                )
             } else base
             pending += entity
             found++
@@ -282,7 +294,8 @@ class MediaRepository(
                         folderId = old.folderId,
                         latitude = old.latitude,
                         longitude = old.longitude,
-                        locationIndexed = old.locationIndexed,
+                        exifIndexed = old.exifIndexed,
+                        takenAtEpochMs = if (old.exifIndexed) old.takenAtEpochMs else entity.takenAtEpochMs,
                     )
                 } else {
                     entity
@@ -449,7 +462,7 @@ class MediaRepository(
             folderId = folderId,
             latitude = null,
             longitude = null,
-            locationIndexed = false,
+            exifIndexed = false,
         )
     }
 

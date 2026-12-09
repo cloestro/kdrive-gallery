@@ -11,18 +11,23 @@ import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.cloestro.kdrivegallery.KDriveGalleryApp
 import com.cloestro.kdrivegallery.R
 
+/**
+ * Scans photos for EXIF metadata (capture date/time and GPS location).
+ * Runs as a foreground data-sync worker so it can continue when the screen is off.
+ */
 class LocationIndexWorker(
     appContext: Context,
     params: WorkerParameters,
 ) : CoroutineWorker(appContext, params) {
 
-    override suspend fun getForegroundInfo(): ForegroundInfo = createForegroundInfo("Scanning photo locations…")
+    override suspend fun getForegroundInfo(): ForegroundInfo = createForegroundInfo("Scanning photo metadata…")
 
     override suspend fun doWork(): Result {
         val app = applicationContext as KDriveGalleryApp
@@ -30,7 +35,7 @@ class LocationIndexWorker(
         if (!auth.isSignedIn || auth.driveId == 0) return Result.success()
 
         try {
-            setForeground(createForegroundInfo("Scanning photo locations…"))
+            setForeground(createForegroundInfo("Scanning photo metadata…"))
         } catch (_: Exception) {
             // Notification/foreground may be unavailable (e.g. missing permission); continue best-effort.
         }
@@ -38,39 +43,49 @@ class LocationIndexWorker(
         val repo = app.container.mediaRepository
         val meta = app.container.metadataRepository
         var total = 0
-        // Process in bounded chunks so WorkManager can schedule safely.
-        // If more remain, enqueue a continuation.
-        while (!isStopped && total < 600) {
-            val done = repo.indexLocations(auth.driveId, meta, batchSize = 60) { indexed ->
-                setProgressAsync(workDataOf(PROGRESS_INDEXED to total + indexed))
+
+        return try {
+            while (!isStopped) {
+                val done = repo.indexExifMetadata(auth.driveId, meta, batchSize = 60) { indexed ->
+                    setProgressAsync(workDataOf(PROGRESS_INDEXED to total + indexed))
+                }
+                if (done == 0) return Result.success(workDataOf(PROGRESS_INDEXED to total))
+                total += done
+                setProgressAsync(workDataOf(PROGRESS_INDEXED to total))
+                try {
+                    setForeground(createForegroundInfo("Scanning photo metadata… $total scanned"))
+                } catch (_: Exception) {
+                }
             }
-            if (done == 0) return Result.success(workDataOf(PROGRESS_INDEXED to total))
-            total += done
-            setProgressAsync(workDataOf(PROGRESS_INDEXED to total))
-            try {
-                setForeground(createForegroundInfo("Scanning photo locations… $total scanned"))
-            } catch (_: Exception) {
+            // Stopped by system (quota/app lifecycle): reschedule to continue.
+            enqueueContinuation()
+            Result.success(workDataOf(PROGRESS_INDEXED to total))
+        } catch (e: Exception) {
+            if (isStopped) {
+                enqueueContinuation()
+                Result.success(workDataOf(PROGRESS_INDEXED to total))
+            } else {
+                Result.retry()
             }
         }
-        if (!isStopped) {
-            // More items may remain; enqueue another run.
-            val request = OneTimeWorkRequestBuilder<LocationIndexWorker>()
-                .addTag(UNIQUE_NAME)
-                .build()
-            WorkManager.getInstance(applicationContext).enqueueUniqueWork(
-                UNIQUE_NAME,
-                ExistingWorkPolicy.REPLACE,
-                request,
-            )
-        }
-        return Result.success(workDataOf(PROGRESS_INDEXED to total))
+    }
+
+    private fun enqueueContinuation() {
+        val request = OneTimeWorkRequestBuilder<LocationIndexWorker>()
+            .addTag(UNIQUE_NAME)
+            .build()
+        WorkManager.getInstance(applicationContext).enqueueUniqueWork(
+            UNIQUE_NAME,
+            ExistingWorkPolicy.REPLACE,
+            request,
+        )
     }
 
     private fun createForegroundInfo(text: String): ForegroundInfo {
         val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(CHANNEL_ID, "Photo sync", NotificationManager.IMPORTANCE_LOW)
-            channel.description = "Shows progress while scanning photo locations"
+            val channel = NotificationChannel(CHANNEL_ID, "Photo metadata scan", NotificationManager.IMPORTANCE_LOW)
+            channel.description = "Shows progress while scanning photo metadata"
             manager.createNotificationChannel(channel)
         }
         val notification: Notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
