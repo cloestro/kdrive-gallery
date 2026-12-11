@@ -7,9 +7,11 @@ import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
@@ -71,14 +73,9 @@ class LocationIndexWorker(
     }
 
     private fun enqueueContinuation() {
-        val request = OneTimeWorkRequestBuilder<LocationIndexWorker>()
-            .addTag(UNIQUE_NAME)
-            .build()
-        WorkManager.getInstance(applicationContext).enqueueUniqueWork(
-            UNIQUE_NAME,
-            ExistingWorkPolicy.REPLACE,
-            request,
-        )
+        val app = applicationContext as KDriveGalleryApp
+        val wifiOnly = app.container.authRepository.state.value.wifiOnlyMetadataScan
+        enqueue(applicationContext, wifiOnly, replace = true)
     }
 
     private fun createForegroundInfo(text: String): ForegroundInfo {
@@ -109,13 +106,17 @@ class LocationIndexWorker(
         private const val CHANNEL_ID = "location_index"
         private const val NOTIF_ID = 1001
 
-        fun enqueue(context: Context) {
+        fun enqueue(context: Context, wifiOnly: Boolean = false, replace: Boolean = false) {
+            val constraints = Constraints.Builder()
+                .setRequiredNetworkType(if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
+                .build()
             val request = OneTimeWorkRequestBuilder<LocationIndexWorker>()
                 .addTag(UNIQUE_NAME)
+                .setConstraints(constraints)
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(
                 UNIQUE_NAME,
-                ExistingWorkPolicy.KEEP,
+                if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
                 request,
             )
         }

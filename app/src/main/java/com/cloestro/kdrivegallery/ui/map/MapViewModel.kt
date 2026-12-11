@@ -81,9 +81,12 @@ class MapViewModel(
     fun indexLocations() {
         val state = authState.value
         if (!state.isSignedIn || state.driveId == 0) return
-        // Run in background via WorkManager so it continues if the user leaves the screen.
-        LocationIndexWorker.enqueue(appContext)
-        _uiState.value = MapUiState(isIndexing = false, message = "Metadata scan running in background…")
+        val wifiOnly = state.wifiOnlyMetadataScan
+        LocationIndexWorker.enqueue(appContext, wifiOnly = wifiOnly)
+        _uiState.value = MapUiState(
+            isIndexing = false,
+            message = if (wifiOnly) "Metadata scan queued (Wi-Fi only)…" else "Metadata scan running in background…",
+        )
     }
 
     fun rescanLocations() {
@@ -91,8 +94,12 @@ class MapViewModel(
         if (!state.isSignedIn || state.driveId == 0) return
         viewModelScope.launch {
             repository.resetExifIndex(state.driveId)
-            LocationIndexWorker.enqueue(appContext)
-            _uiState.value = MapUiState(isIndexing = false, message = "Rescanning photo metadata in background…")
+            val wifiOnly = authRepository.state.value.wifiOnlyMetadataScan
+            LocationIndexWorker.enqueue(appContext, wifiOnly = wifiOnly)
+            _uiState.value = MapUiState(
+                isIndexing = false,
+                message = if (wifiOnly) "Rescan queued (Wi-Fi only)…" else "Rescanning photo metadata in background…",
+            )
         }
     }
 }

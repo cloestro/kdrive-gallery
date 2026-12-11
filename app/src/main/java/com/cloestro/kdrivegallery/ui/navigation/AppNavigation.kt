@@ -188,6 +188,7 @@ fun AppNavigation() {
                                 android.widget.Toast.makeText(context, "Full sync started in background.", android.widget.Toast.LENGTH_SHORT).show()
                             }
                         },
+                        onWifiOnlyMetadataScanChange = { container.authRepository.setWifiOnlyMetadataScan(it) },
                         onSignOut = {
                             connectVm.clearMessages()
                             container.authRepository.signOut()

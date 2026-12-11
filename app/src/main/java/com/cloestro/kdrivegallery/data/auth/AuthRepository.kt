@@ -84,6 +84,11 @@ class AuthRepository(context: Context) {
         _state.value = readState()
     }
 
+    fun setWifiOnlyMetadataScan(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_WIFI_ONLY_METADATA_SCAN, enabled).apply()
+        _state.value = readState()
+    }
+
     fun signOut() {
         prefs.edit().clear().apply()
         _state.value = readState()
@@ -114,6 +119,7 @@ class AuthRepository(context: Context) {
             folderNames = folderNames,
             mode = prefs.getString(KEY_MODE, MODE_TOKEN) ?: MODE_TOKEN,
             lastSyncEpochMs = prefs.getLong(KEY_LAST_SYNC_MS, 0L),
+            wifiOnlyMetadataScan = prefs.getBoolean(KEY_WIFI_ONLY_METADATA_SCAN, false),
         )
     }
 
@@ -127,6 +133,7 @@ class AuthRepository(context: Context) {
         private const val KEY_FOLDER_NAMES = "folder_names"
         private const val KEY_MODE = "mode"
         private const val KEY_LAST_SYNC_MS = "last_sync_ms"
+        private const val KEY_WIFI_ONLY_METADATA_SCAN = "wifi_only_metadata_scan"
         const val MODE_TOKEN = "token"
     }
 }
@@ -141,4 +148,5 @@ data class AuthState(
     val folderNames: List<String> = listOf("Root"),
     val mode: String = AuthRepository.MODE_TOKEN,
     val lastSyncEpochMs: Long = 0L,
+    val wifiOnlyMetadataScan: Boolean = false,
 )
