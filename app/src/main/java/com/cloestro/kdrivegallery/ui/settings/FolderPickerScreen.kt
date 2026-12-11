@@ -12,8 +12,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -57,13 +60,16 @@ fun FolderPickerScreen(
             TopAppBar(
                 title = { Text("Choose drive & folders") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    IconButton(onClick = { if (state.canGoUp) vm.goUp() else onBack() }) {
+                        Icon(
+                            if (state.canGoUp) Icons.Filled.ArrowUpward else Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = if (state.canGoUp) "Go up one folder" else "Back",
+                        )
                     }
                 },
                 actions = {
-                    IconButton(onClick = vm::goUp, enabled = state.canGoUp && !state.isLoading) {
-                        Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Parent folder")
+                    if (state.canGoUp) {
+                        androidx.compose.material3.TextButton(onClick = onBack) { Text("Close") }
                     }
                 },
             )
@@ -108,10 +114,26 @@ fun FolderPickerScreen(
                 )
             }
 
-            Text(
-                text = "Current folder: ${state.currentFolder.name}",
-                style = MaterialTheme.typography.titleMedium,
-            )
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Current folder", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(state.currentFolder.name, style = MaterialTheme.typography.titleMedium)
+                }
+            }
+
+            if (state.canGoUp) {
+                OutlinedButton(
+                    onClick = vm::goUp,
+                    enabled = !state.isLoading,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Filled.ArrowUpward, contentDescription = null)
+                    Text("  Go up one folder", modifier = Modifier.padding(start = 4.dp))
+                }
+            }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 OutlinedButton(
@@ -157,6 +179,8 @@ fun FolderPickerScreen(
                 )
             }
 
+            Text("Subfolders", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
             LazyColumn(modifier = Modifier.fillMaxSize()) {
                 items(state.folders, key = { it.id }) { folder ->
                     Row(
@@ -170,10 +194,11 @@ fun FolderPickerScreen(
                             checked = state.selected.any { it.id == folder.id },
                             onCheckedChange = { vm.toggleSelection(folder) },
                         )
+                        Icon(Icons.Filled.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(
                             text = folder.name,
                             style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.weight(1f).padding(start = 8.dp),
+                            modifier = Modifier.weight(1f).padding(start = 10.dp),
                         )
                         Icon(
                             Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -187,7 +212,7 @@ fun FolderPickerScreen(
                 if (!state.isLoading && state.error == null && state.folders.isEmpty()) {
                     item {
                         Text(
-                            text = "No sub-folders here. You can still use this folder.",
+                            text = "No sub-folders here. This folder may still contain photos — use “Use this folder” if it’s the right one.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(vertical = 16.dp),
