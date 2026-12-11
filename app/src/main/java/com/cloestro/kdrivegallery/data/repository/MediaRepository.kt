@@ -88,7 +88,7 @@ class MediaRepository(
      */
     suspend fun connectWithToken(token: String): Result<ConnectionInfo> {
         authRepository.setToken(token)
-        return discoverAndSelect().onFailure {
+        return discoverAndSelect(keepExistingIfNoPhotos = false).onFailure {
             authRepository.signOut()
         }
     }
@@ -98,10 +98,10 @@ class MediaRepository(
         if (!authRepository.isSignedIn()) {
             return Result.failure(IllegalStateException("Not signed in"))
         }
-        return discoverAndSelect()
+        return discoverAndSelect(keepExistingIfNoPhotos = true)
     }
 
-    private suspend fun discoverAndSelect(): Result<ConnectionInfo> = runCatching {
+    private suspend fun discoverAndSelect(keepExistingIfNoPhotos: Boolean = false): Result<ConnectionInfo> = runCatching {
         val drives = discoverDrives().getOrThrow()
         require(drives.isNotEmpty()) { "No kDrive is available for this token." }
 
@@ -125,6 +125,16 @@ class MediaRepository(
         }
 
         val (drive, photos) = selected ?: (drives.first() to null)
+        if (photos == null && keepExistingIfNoPhotos) {
+            val current = authRepository.state.value
+            if (current.driveId == drive.id && current.folderIds.isNotEmpty()) {
+                return@runCatching ConnectionInfo(
+                    drive = drive,
+                    folder = FolderRef(current.folderIds.first(), current.folderNames.firstOrNull() ?: "Folder"),
+                    foundPhotosFolder = false,
+                )
+            }
+        }
         val folder = photos ?: FolderRef(KDriveApi.ROOT_FOLDER_ID, "Root")
         authRepository.setSelection(drive.id, drive.name, folder.id, folder.name)
         ConnectionInfo(drive = drive, folder = folder, foundPhotosFolder = photos != null)
@@ -373,13 +383,17 @@ class MediaRepository(
                 lastFailure = result.exceptionOrNull()
             }
         }
-        // Remove media from folders that are no longer selected.
-        runCatching { mediaDao.deleteFoldersNotIn(state.driveId, folders) }
+        // Remove media from folders that are no longer selected, but only after
+        // a fully successful sync to avoid wiping the library on partial failures.
+        // Also avoid wiping everything when sync returned nothing.
+        if (lastFailure == null && total > 0) {
+            runCatching { mediaDao.deleteFoldersNotIn(state.driveId, folders) }
+        }
 
-        return if (total == 0 && lastFailure != null) {
+        return if (lastFailure != null && total == 0) {
             Result.failure(lastFailure!!)
         } else {
-            authRepository.markSyncedNow()
+            if (lastFailure == null) authRepository.markSyncedNow()
             Result.success(total)
         }
     }
