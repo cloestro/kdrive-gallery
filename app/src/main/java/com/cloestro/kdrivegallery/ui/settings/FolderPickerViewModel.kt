@@ -6,6 +6,7 @@ import com.cloestro.kdrivegallery.data.api.KDriveApi
 import com.cloestro.kdrivegallery.data.api.userMessage
 import com.cloestro.kdrivegallery.data.auth.AuthRepository
 import com.cloestro.kdrivegallery.data.auth.AuthState
+import com.cloestro.kdrivegallery.data.model.DriveRef
 import com.cloestro.kdrivegallery.data.model.FolderRef
 import com.cloestro.kdrivegallery.data.repository.MediaRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +21,8 @@ data class FolderPickerUiState(
     val folders: List<FolderRef> = emptyList(),
     val canGoUp: Boolean = false,
     val selected: List<FolderRef> = emptyList(),
+    val drives: List<DriveRef> = emptyList(),
+    val drivesLoading: Boolean = false,
 )
 
 class FolderPickerViewModel(
@@ -37,7 +40,41 @@ class FolderPickerViewModel(
         val auth = authRepository.state.value
         val initial = auth.folderIds.zip(auth.folderNames).map { (id, name) -> FolderRef(id, name) }
         _uiState.value = _uiState.value.copy(selected = initial)
+        loadDrives()
         load(FolderRef(KDriveApi.ROOT_FOLDER_ID, "Root"))
+    }
+
+    fun loadDrives() {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(drivesLoading = true)
+            repository.discoverDrives().fold(
+                onSuccess = { drives ->
+                    _uiState.value = _uiState.value.copy(drives = drives, drivesLoading = false)
+                },
+                onFailure = { e ->
+                    _uiState.value = _uiState.value.copy(drivesLoading = false, error = e.userMessage())
+                },
+            )
+        }
+    }
+
+    fun selectDrive(drive: DriveRef) {
+        val current = authRepository.state.value
+        if (current.driveId == drive.id) return
+        // Switch drive; reset folder browsing/selection.
+        authRepository.setFolderSelection(
+            driveId = drive.id,
+            driveName = drive.name,
+            folders = listOf(FolderRef(KDriveApi.ROOT_FOLDER_ID, "Root")),
+        )
+        parents.clear()
+        _uiState.value = _uiState.value.copy(
+            selected = emptyList(),
+            currentFolder = FolderRef(KDriveApi.ROOT_FOLDER_ID, "Root"),
+            folders = emptyList(),
+            error = null,
+        )
+        load(FolderRef(KDriveApi.ROOT_FOLDER_ID, "Root"), driveIdOverride = drive.id)
     }
 
     fun open(folder: FolderRef) {
@@ -86,9 +123,10 @@ class FolderPickerViewModel(
         )
     }
 
-    private fun load(folder: FolderRef) {
+    private fun load(folder: FolderRef, driveIdOverride: Int? = null) {
         val state = authRepository.state.value
-        if (state.driveId == 0) {
+        val driveId = driveIdOverride ?: state.driveId
+        if (driveId == 0) {
             _uiState.value = _uiState.value.copy(
                 currentFolder = folder,
                 canGoUp = parents.isNotEmpty(),
@@ -106,7 +144,7 @@ class FolderPickerViewModel(
         )
 
         viewModelScope.launch {
-            repository.listFolders(state.driveId, folder.id).fold(
+            repository.listFolders(driveId, folder.id).fold(
                 onSuccess = { folders ->
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
