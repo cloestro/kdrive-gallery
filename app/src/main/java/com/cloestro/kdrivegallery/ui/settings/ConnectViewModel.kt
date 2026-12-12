@@ -32,7 +32,7 @@ class ConnectViewModel(
     }
 
     fun backupExif() {
-        viewModelScope.launch {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             _uiState.value = ConnectUiState(isConnecting = true, info = "Backing up EXIF data…")
             repository.backupExifToKDrive { msg -> _uiState.value = ConnectUiState(isConnecting = true, info = msg) }.fold(
                 onSuccess = { msg -> _uiState.value = ConnectUiState(info = msg) },
@@ -42,7 +42,7 @@ class ConnectViewModel(
     }
 
     fun restoreExif() {
-        viewModelScope.launch {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             _uiState.value = ConnectUiState(isConnecting = true, info = "Restoring EXIF data…")
             repository.restoreExifFromKDrive { msg -> _uiState.value = ConnectUiState(isConnecting = true, info = msg) }.fold(
                 onSuccess = { count -> _uiState.value = ConnectUiState(info = "EXIF backup restored ($count photos updated). Sync photos first if nothing was updated.") },
