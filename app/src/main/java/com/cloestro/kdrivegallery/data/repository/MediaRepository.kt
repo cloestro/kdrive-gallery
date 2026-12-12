@@ -473,15 +473,15 @@ class MediaRepository(
             .build()
         val url = "${KDriveApi.BASE_URL}3/drive/${state.driveId}/upload".toHttpUrl()
         val request = okhttp3.Request.Builder().url(url).post(requestBody).build()
-        okHttpClient.newCall(request).execute().use { response ->
+        val debug = okHttpClient.newCall(request).execute().use { response ->
             val body = response.body?.string().orEmpty()
-            if (!response.isSuccessful) error("Upload failed (${response.code}): ${body.take(300)}")
-            if (body.contains("\"result\":\"error\"") || body.contains("\"error\"")) {
-                // Some API errors return 200 with error payload.
-                if (!body.contains("\"result\":\"success\"")) error("Upload failed: ${body.take(300)}")
-            }
+            if (!response.isSuccessful) error("Upload failed (${response.code}): ${body.take(500)}")
+            val hasSuccess = body.contains("\"result\":\"success\"")
+            val hasError = body.contains("\"result\":\"error\"") || body.contains("\"error\":")
+            if (hasError && !hasSuccess) error("Upload failed: ${body.take(500)}")
+            "HTTP ${response.code}, drive=${state.driveId}, folder=${targetFolder.name}(${targetFolder.id}), name=$BACKUP_FILE_NAME, bytes=${bytes.size}, success=$hasSuccess, body=${body.take(500)}"
         }
-        "Saved ${items.size} photos to ${targetFolder.name}/$BACKUP_FILE_NAME"
+        "Saved ${items.size} photos. $debug"
     }
 
     suspend fun restoreExifFromKDrive(onProgress: (String) -> Unit = {}): Result<Int> = runCatching {
