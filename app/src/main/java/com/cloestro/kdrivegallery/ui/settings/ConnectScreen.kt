@@ -175,7 +175,7 @@ fun ConnectScreen(
                         Text("Restore EXIF data from kDrive")
                     }
                     Text(
-                        text = "Backup file: KDriveGallery-exif-backup.json in the drive root (top level of the selected kDrive). Restore applies to photos already synced locally.",
+                        text = "Backup file: KDriveGallery-exif-backup.json in the Private folder of the selected kDrive (visible in kDrive apps). Restore applies to photos already synced locally.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
