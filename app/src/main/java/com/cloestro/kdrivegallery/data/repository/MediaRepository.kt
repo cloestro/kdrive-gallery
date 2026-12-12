@@ -471,7 +471,7 @@ class MediaRepository(
             .addFormDataPart("conflict", "version")
             .addFormDataPart("file", BACKUP_FILE_NAME, fileBody)
             .build()
-        val url = "${KDriveApi.BASE_URL}3/drive/${state.driveId}/upload".toHttpUrl()
+        val url = "${KDriveApi.BASE_URL}2/drive/${state.driveId}/upload".toHttpUrl()
         val request = okhttp3.Request.Builder().url(url).post(requestBody).build()
         val debug = okHttpClient.newCall(request).execute().use { response ->
             val body = response.body?.string().orEmpty()
