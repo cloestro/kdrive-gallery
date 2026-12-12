@@ -188,6 +188,8 @@ fun AppNavigation() {
                                 android.widget.Toast.makeText(context, "Full sync started in background.", android.widget.Toast.LENGTH_SHORT).show()
                             }
                         },
+                        onBackupExif = connectVm::backupExif,
+                        onRestoreExif = connectVm::restoreExif,
                         onWifiOnlyMetadataScanChange = { container.authRepository.setWifiOnlyMetadataScan(it) },
                         onSignOut = {
                             connectVm.clearMessages()

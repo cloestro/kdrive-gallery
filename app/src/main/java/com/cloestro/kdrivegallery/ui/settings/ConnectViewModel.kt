@@ -31,6 +31,26 @@ class ConnectViewModel(
         runDiscovery { repository.rediscoverSelection() }
     }
 
+    fun backupExif() {
+        viewModelScope.launch {
+            _uiState.value = ConnectUiState(isConnecting = true, info = "Backing up EXIF data…")
+            repository.backupExifToKDrive { msg -> _uiState.value = ConnectUiState(isConnecting = true, info = msg) }.fold(
+                onSuccess = { count -> _uiState.value = ConnectUiState(info = "EXIF backup saved to kDrive ($count photos).") },
+                onFailure = { e -> _uiState.value = ConnectUiState(error = e.userMessage()) },
+            )
+        }
+    }
+
+    fun restoreExif() {
+        viewModelScope.launch {
+            _uiState.value = ConnectUiState(isConnecting = true, info = "Restoring EXIF data…")
+            repository.restoreExifFromKDrive { msg -> _uiState.value = ConnectUiState(isConnecting = true, info = msg) }.fold(
+                onSuccess = { count -> _uiState.value = ConnectUiState(info = "EXIF backup restored ($count photos updated). Sync photos first if nothing was updated.") },
+                onFailure = { e -> _uiState.value = ConnectUiState(error = e.userMessage()) },
+            )
+        }
+    }
+
     fun clearMessages() {
         _uiState.value = ConnectUiState()
     }

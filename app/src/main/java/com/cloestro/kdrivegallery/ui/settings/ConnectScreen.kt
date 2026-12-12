@@ -49,6 +49,8 @@ fun ConnectScreen(
     onRediscover: () -> Unit,
     onChangeFolder: () -> Unit,
     onFullSync: () -> Unit,
+    onBackupExif: () -> Unit,
+    onRestoreExif: () -> Unit,
     onWifiOnlyMetadataScanChange: (Boolean) -> Unit,
     onSignOut: () -> Unit,
     onDone: () -> Unit,
@@ -158,6 +160,25 @@ fun ConnectScreen(
                             onCheckedChange = onWifiOnlyMetadataScanChange,
                         )
                     }
+                }
+
+                SectionCard(title = "EXIF backup") {
+                    Text(
+                        text = "Save scanned EXIF dates/locations to kDrive so you can restore them after reinstall or on another phone.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Button(onClick = onBackupExif, modifier = Modifier.fillMaxWidth(), enabled = !isConnecting) {
+                        Text("Back up EXIF data to kDrive")
+                    }
+                    OutlinedButton(onClick = onRestoreExif, modifier = Modifier.fillMaxWidth(), enabled = !isConnecting) {
+                        Text("Restore EXIF data from kDrive")
+                    }
+                    Text(
+                        text = "Backup file: KDriveGallery-exif-backup.json (drive root). Restore applies to photos already synced locally.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
 
                 SectionCard(title = "Account") {

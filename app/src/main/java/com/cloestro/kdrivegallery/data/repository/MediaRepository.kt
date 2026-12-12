@@ -12,6 +12,9 @@ import com.cloestro.kdrivegallery.data.model.FolderRef
 import com.cloestro.kdrivegallery.data.model.MediaItem
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -20,6 +23,7 @@ class MediaRepository(
     private val api: KDriveApi,
     private val mediaDao: MediaDao,
     private val authRepository: AuthRepository,
+    private val okHttpClient: okhttp3.OkHttpClient,
 ) {
     fun observePhotos(driveId: Int, folderId: Long): Flow<List<MediaItem>> =
         mediaDao.observeByDriveAllFolders(driveId).map { list -> list.map { it.toModel() } }
@@ -428,6 +432,87 @@ class MediaRepository(
         }
     }
 
+    suspend fun backupExifToKDrive(onProgress: (String) -> Unit = {}): Result<Int> = runCatching {
+        val state = authRepository.state.value
+        if (!state.isSignedIn || state.driveId == 0) error("Not connected")
+        onProgress("Preparing EXIF backup…")
+        val items = mediaDao.getExifIndexed(state.driveId)
+        val arr = org.json.JSONArray()
+        for (e in items) {
+            val o = org.json.JSONObject()
+            o.put("fileId", e.fileId)
+            o.put("takenAtEpochMs", e.takenAtEpochMs)
+            if (e.latitude != null) o.put("latitude", e.latitude) else o.put("latitude", org.json.JSONObject.NULL)
+            if (e.longitude != null) o.put("longitude", e.longitude) else o.put("longitude", org.json.JSONObject.NULL)
+            arr.put(o)
+        }
+        val root = org.json.JSONObject()
+        root.put("version", 1)
+        root.put("driveId", state.driveId)
+        root.put("exportedAtEpochMs", System.currentTimeMillis())
+        root.put("count", items.size)
+        root.put("items", arr)
+        val bytes = root.toString().toByteArray(Charsets.UTF_8)
+
+        onProgress("Uploading backup to kDrive…")
+        val mediaType = "application/json; charset=utf-8".toMediaType()
+        val requestBody = bytes.toRequestBody(mediaType)
+        val url = "${KDriveApi.BASE_URL}3/drive/${state.driveId}/upload".toHttpUrl()
+            .newBuilder()
+            .addQueryParameter("directory_id", KDriveApi.ROOT_FOLDER_ID.toString())
+            .addQueryParameter("file_name", BACKUP_FILE_NAME)
+            .addQueryParameter("total_size", bytes.size.toString())
+            .addQueryParameter("conflict", "version")
+            .build()
+        val request = okhttp3.Request.Builder().url(url).post(requestBody).build()
+        okHttpClient.newCall(request).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) error("Upload failed (${response.code}): ${body.take(200)}")
+        }
+        items.size
+    }
+
+    suspend fun restoreExifFromKDrive(onProgress: (String) -> Unit = {}): Result<Int> = runCatching {
+        val state = authRepository.state.value
+        if (!state.isSignedIn || state.driveId == 0) error("Not connected")
+        onProgress("Looking for backup on kDrive…")
+        val backupFile = findBackupFile(state.driveId) ?: error("No backup found on kDrive (expected $BACKUP_FILE_NAME in drive root).")
+        onProgress("Downloading backup…")
+        val request = okhttp3.Request.Builder().url(KDriveApi.downloadUrl(state.driveId, backupFile.id)).build()
+        val jsonText = okHttpClient.newCall(request).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) error("Download failed (${response.code})")
+            body
+        }
+        val root = org.json.JSONObject(jsonText)
+        val arr = root.optJSONArray("items") ?: org.json.JSONArray()
+        onProgress("Applying EXIF data…")
+        var applied = 0
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val fileId = o.optLong("fileId", -1L)
+            if (fileId <= 0) continue
+            val takenAtEpochMs = o.optLong("takenAtEpochMs", 0L)
+            if (takenAtEpochMs <= 0L) continue
+            val lat = if (o.isNull("latitude")) null else o.optDouble("latitude").takeIf { !it.isNaN() }
+            val lon = if (o.isNull("longitude")) null else o.optDouble("longitude").takeIf { !it.isNaN() }
+            val id = "${state.driveId}:$fileId"
+            val updated = mediaDao.applyExifBackup(id = id, latitude = lat, longitude = lon, takenAtEpochMs = takenAtEpochMs)
+            if (updated > 0) applied++
+        }
+        applied
+    }
+
+    private suspend fun findBackupFile(driveId: Int): KDriveFile? {
+        val matches = mutableListOf<KDriveFile>()
+        listChildren(driveId, KDriveApi.ROOT_FOLDER_ID, depth = null, maxPages = 5) { item ->
+            if (!item.type.equals("dir", ignoreCase = true) && item.name == BACKUP_FILE_NAME) {
+                matches += item
+            }
+        }
+        return matches.firstOrNull()
+    }
+
     private fun <T> KDriveApiResponse<T>.requireSuccess() {
         if (!result.isNullOrBlank() && result != "success") {
             throw IllegalStateException(
@@ -481,6 +566,7 @@ class MediaRepository(
     }
 
     companion object {
+        private const val BACKUP_FILE_NAME = "KDriveGallery-exif-backup.json"
         private const val PAGE_SIZE = 500
         private const val BATCH_SIZE = 250
         private const val MAX_PAGES = 200

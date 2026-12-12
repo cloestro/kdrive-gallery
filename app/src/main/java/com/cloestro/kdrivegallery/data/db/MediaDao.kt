@@ -84,4 +84,10 @@ interface MediaDao {
 
     @Query("UPDATE media SET latitude = NULL, longitude = NULL, exifIndexed = 0 WHERE driveId = :driveId AND isVideo = 0")
     suspend fun resetExifIndex(driveId: Int)
+
+    @Query("SELECT * FROM media WHERE driveId = :driveId AND exifIndexed = 1")
+    suspend fun getExifIndexed(driveId: Int): List<MediaEntity>
+
+    @Query("UPDATE media SET latitude = :latitude, longitude = :longitude, takenAtEpochMs = :takenAtEpochMs, exifIndexed = 1 WHERE id = :id AND exifIndexed = 0")
+    suspend fun applyExifBackup(id: String, latitude: Double?, longitude: Double?, takenAtEpochMs: Long): Int
 }

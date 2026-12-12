@@ -62,7 +62,7 @@ class AppContainer(context: Context) {
         .fallbackToDestructiveMigration()
         .build()
 
-    val mediaRepository = MediaRepository(api = api, mediaDao = db.mediaDao(), authRepository = authRepository)
+    val mediaRepository = MediaRepository(api = api, mediaDao = db.mediaDao(), authRepository = authRepository, okHttpClient = okHttpClient)
 
     val metadataRepository = PhotoMetadataRepository(appContext, okHttpClient)
 
