@@ -454,12 +454,14 @@ class MediaRepository(
         root.put("items", arr)
         val bytes = root.toString().toByteArray(Charsets.UTF_8)
 
+        val targetFolderId = state.folderIds.firstOrNull() ?: KDriveApi.ROOT_FOLDER_ID
+        val targetFolderName = state.folderNames.firstOrNull() ?: "Root"
         onProgress("Uploading backup to kDrive…")
         val mediaType = "application/json; charset=utf-8".toMediaType()
         val requestBody = bytes.toRequestBody(mediaType)
         val url = "${KDriveApi.BASE_URL}3/drive/${state.driveId}/upload".toHttpUrl()
             .newBuilder()
-            .addQueryParameter("directory_id", KDriveApi.ROOT_FOLDER_ID.toString())
+            .addQueryParameter("directory_id", targetFolderId.toString())
             .addQueryParameter("file_name", BACKUP_FILE_NAME)
             .addQueryParameter("total_size", bytes.size.toString())
             .addQueryParameter("conflict", "version")
@@ -469,6 +471,7 @@ class MediaRepository(
             val body = response.body?.string().orEmpty()
             if (!response.isSuccessful) error("Upload failed (${response.code}): ${body.take(200)}")
         }
+        onProgress("Saved in folder \"$targetFolderName\" ($targetFolderId)")
         items.size
     }
 
@@ -476,7 +479,10 @@ class MediaRepository(
         val state = authRepository.state.value
         if (!state.isSignedIn || state.driveId == 0) error("Not connected")
         onProgress("Looking for backup on kDrive…")
-        val backupFile = findBackupFile(state.driveId) ?: error("No backup found on kDrive (expected $BACKUP_FILE_NAME in drive root).")
+        val targetFolderId = state.folderIds.firstOrNull() ?: KDriveApi.ROOT_FOLDER_ID
+        val backupFile = findBackupFile(state.driveId, targetFolderId)
+            ?: findBackupFile(state.driveId, KDriveApi.ROOT_FOLDER_ID)
+            ?: error("No backup found on kDrive (expected $BACKUP_FILE_NAME in selected folder or drive root).")
         onProgress("Downloading backup…")
         val request = okhttp3.Request.Builder().url(KDriveApi.downloadUrl(state.driveId, backupFile.id)).build()
         val jsonText = okHttpClient.newCall(request).execute().use { response ->
@@ -503,9 +509,9 @@ class MediaRepository(
         applied
     }
 
-    private suspend fun findBackupFile(driveId: Int): KDriveFile? {
+    private suspend fun findBackupFile(driveId: Int, folderId: Long): KDriveFile? {
         val matches = mutableListOf<KDriveFile>()
-        listChildren(driveId, KDriveApi.ROOT_FOLDER_ID, depth = null, maxPages = 5) { item ->
+        listChildren(driveId, folderId, depth = null, maxPages = 5) { item ->
             if (!item.type.equals("dir", ignoreCase = true) && item.name == BACKUP_FILE_NAME) {
                 matches += item
             }

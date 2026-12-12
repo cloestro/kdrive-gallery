@@ -35,7 +35,7 @@ class ConnectViewModel(
         viewModelScope.launch {
             _uiState.value = ConnectUiState(isConnecting = true, info = "Backing up EXIF data…")
             repository.backupExifToKDrive { msg -> _uiState.value = ConnectUiState(isConnecting = true, info = msg) }.fold(
-                onSuccess = { count -> _uiState.value = ConnectUiState(info = "EXIF backup saved to kDrive ($count photos).") },
+                onSuccess = { count -> _uiState.value = ConnectUiState(info = "EXIF backup saved to kDrive ($count photos) in your selected folder.") },
                 onFailure = { e -> _uiState.value = ConnectUiState(error = e.userMessage()) },
             )
         }
