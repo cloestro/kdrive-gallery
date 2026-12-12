@@ -432,7 +432,7 @@ class MediaRepository(
         }
     }
 
-    suspend fun backupExifToKDrive(onProgress: (String) -> Unit = {}): Result<Int> = runCatching {
+    suspend fun backupExifToKDrive(onProgress: (String) -> Unit = {}): Result<String> = runCatching {
         val state = authRepository.state.value
         if (!state.isSignedIn || state.driveId == 0) error("Not connected")
         onProgress("Preparing EXIF backup…")
@@ -456,22 +456,32 @@ class MediaRepository(
 
         onProgress("Uploading backup to kDrive…")
         val targetFolder = findBackupTargetFolder(state.driveId)
-        val mediaType = "application/json; charset=utf-8".toMediaType()
-        val requestBody = bytes.toRequestBody(mediaType)
-        val url = "${KDriveApi.BASE_URL}3/drive/${state.driveId}/upload".toHttpUrl()
-            .newBuilder()
-            .addQueryParameter("directory_id", targetFolder.id.toString())
-            .addQueryParameter("file_name", BACKUP_FILE_NAME)
-            .addQueryParameter("total_size", bytes.size.toString())
-            .addQueryParameter("conflict", "version")
+        val sha256 = java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+            .joinToString("") { "%02x".format(it) }
+        val fileBody = bytes.toRequestBody("application/octet-stream".toMediaType())
+        val requestBody = okhttp3.MultipartBody.Builder()
+            .setType(okhttp3.MultipartBody.FORM)
+            .addFormDataPart("directory_id", targetFolder.id.toString())
+            .addFormDataPart("file_name", BACKUP_FILE_NAME)
+            .addFormDataPart("total_size", bytes.size.toString())
+            .addFormDataPart("total_chunks", "1")
+            .addFormDataPart("chunk_number", "1")
+            .addFormDataPart("chunk_size", bytes.size.toString())
+            .addFormDataPart("chunk_hash", sha256)
+            .addFormDataPart("conflict", "version")
+            .addFormDataPart("file", BACKUP_FILE_NAME, fileBody)
             .build()
+        val url = "${KDriveApi.BASE_URL}3/drive/${state.driveId}/upload".toHttpUrl()
         val request = okhttp3.Request.Builder().url(url).post(requestBody).build()
         okHttpClient.newCall(request).execute().use { response ->
             val body = response.body?.string().orEmpty()
-            if (!response.isSuccessful) error("Upload failed (${response.code}): ${body.take(200)}")
+            if (!response.isSuccessful) error("Upload failed (${response.code}): ${body.take(300)}")
+            if (body.contains("\"result\":\"error\"") || body.contains("\"error\"")) {
+                // Some API errors return 200 with error payload.
+                if (!body.contains("\"result\":\"success\"")) error("Upload failed: ${body.take(300)}")
+            }
         }
-        onProgress("Saved in ${targetFolder.name}")
-        items.size
+        "Saved ${items.size} photos to ${targetFolder.name}/$BACKUP_FILE_NAME"
     }
 
     suspend fun restoreExifFromKDrive(onProgress: (String) -> Unit = {}): Result<Int> = runCatching {
