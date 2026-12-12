@@ -31,25 +31,20 @@ class ConnectViewModel(
         runDiscovery { repository.rediscoverSelection() }
     }
 
-    fun backupExif() {
-        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            _uiState.value = ConnectUiState(isConnecting = true, info = "Backing up EXIF data…")
-            repository.backupExifToKDrive { msg -> _uiState.value = ConnectUiState(isConnecting = true, info = msg) }.fold(
-                onSuccess = { msg -> _uiState.value = ConnectUiState(info = msg) },
-                onFailure = { e -> _uiState.value = ConnectUiState(error = e.userMessage()) },
-            )
-        }
-    }
+    suspend fun exportExifJson(): Result<String> = repository.exportExifBackupJson()
 
-    fun restoreExif() {
+    fun restoreExifJson(json: String) {
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             _uiState.value = ConnectUiState(isConnecting = true, info = "Restoring EXIF data…")
-            repository.restoreExifFromKDrive { msg -> _uiState.value = ConnectUiState(isConnecting = true, info = msg) }.fold(
+            repository.restoreExifBackupJson(json).fold(
                 onSuccess = { count -> _uiState.value = ConnectUiState(info = "EXIF backup restored ($count photos updated). Sync photos first if nothing was updated.") },
                 onFailure = { e -> _uiState.value = ConnectUiState(error = e.userMessage()) },
             )
         }
     }
+
+    fun showInfo(msg: String) { _uiState.value = ConnectUiState(info = msg) }
+    fun showError(msg: String) { _uiState.value = ConnectUiState(error = msg) }
 
     fun clearMessages() {
         _uiState.value = ConnectUiState()

@@ -30,8 +30,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -49,13 +51,50 @@ fun ConnectScreen(
     onRediscover: () -> Unit,
     onChangeFolder: () -> Unit,
     onFullSync: () -> Unit,
-    onBackupExif: () -> Unit,
-    onRestoreExif: () -> Unit,
+    onExportExif: suspend () -> Result<String>,
+    onImportExifJson: (String) -> Unit,
+    onShowInfo: (String) -> Unit,
+    onShowError: (String) -> Unit,
     onWifiOnlyMetadataScanChange: (Boolean) -> Unit,
     onSignOut: () -> Unit,
     onDone: () -> Unit,
 ) {
     var token by rememberSaveable { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val exportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            onExportExif().fold(
+                onSuccess = { json ->
+                    runCatching {
+                        context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+                            ?: error("Could not open destination file")
+                    }.fold(
+                        onSuccess = { onShowInfo("EXIF backup exported.") },
+                        onFailure = { onShowError(it.message ?: "Export failed") },
+                    )
+                },
+                onFailure = { onShowError(it.message ?: "Export failed") },
+            )
+        }
+    }
+    val importLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                    ?: error("Could not read file")
+            }.fold(
+                onSuccess = { json -> onImportExifJson(json) },
+                onFailure = { onShowError(it.message ?: "Import failed") },
+            )
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -164,18 +203,26 @@ fun ConnectScreen(
 
                 SectionCard(title = "EXIF backup") {
                     Text(
-                        text = "Save scanned EXIF dates/locations to kDrive so you can restore them after reinstall or on another phone.",
+                        text = "Export scanned EXIF dates/locations as a file, then save it to kDrive (or anywhere). Import it after reinstall or on another phone.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Button(onClick = onBackupExif, modifier = Modifier.fillMaxWidth(), enabled = !isConnecting) {
-                        Text("Back up EXIF data to kDrive")
+                    Button(
+                        onClick = { exportLauncher.launch("KDriveGallery-exif-backup.json") },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !isConnecting,
+                    ) {
+                        Text("Export EXIF backup file")
                     }
-                    OutlinedButton(onClick = onRestoreExif, modifier = Modifier.fillMaxWidth(), enabled = !isConnecting) {
-                        Text("Restore EXIF data from kDrive")
+                    OutlinedButton(
+                        onClick = { importLauncher.launch(arrayOf("application/json", "text/*", "*/*")) },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !isConnecting,
+                    ) {
+                        Text("Import EXIF backup file")
                     }
                     Text(
-                        text = "Backup file: KDriveGallery-exif-backup.json in the Private folder of the selected kDrive (visible in kDrive apps). Restore applies to photos already synced locally.",
+                        text = "Tip: when exporting, choose the kDrive app/location to save the file. Restore applies to photos already synced locally.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

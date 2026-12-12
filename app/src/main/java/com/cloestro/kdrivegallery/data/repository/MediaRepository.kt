@@ -432,10 +432,9 @@ class MediaRepository(
         }
     }
 
-    suspend fun backupExifToKDrive(onProgress: (String) -> Unit = {}): Result<String> = runCatching {
+    suspend fun exportExifBackupJson(): Result<String> = runCatching {
         val state = authRepository.state.value
         if (!state.isSignedIn || state.driveId == 0) error("Not connected")
-        onProgress("Preparing EXIF backup…")
         val items = mediaDao.getExifIndexed(state.driveId)
         val arr = org.json.JSONArray()
         for (e in items) {
@@ -452,58 +451,15 @@ class MediaRepository(
         root.put("exportedAtEpochMs", System.currentTimeMillis())
         root.put("count", items.size)
         root.put("items", arr)
-        val bytes = root.toString().toByteArray(Charsets.UTF_8)
-
-        onProgress("Uploading backup to kDrive…")
-        val targetFolder = findBackupTargetFolder(state.driveId)
-        val sha256 = java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
-            .joinToString("") { "%02x".format(it) }
-        val fileBody = bytes.toRequestBody("application/octet-stream".toMediaType())
-        val requestBody = okhttp3.MultipartBody.Builder()
-            .setType(okhttp3.MultipartBody.FORM)
-            .addFormDataPart("directory_id", targetFolder.id.toString())
-            .addFormDataPart("file_name", BACKUP_FILE_NAME)
-            .addFormDataPart("total_size", bytes.size.toString())
-            .addFormDataPart("total_chunks", "1")
-            .addFormDataPart("chunk_number", "1")
-            .addFormDataPart("chunk_size", bytes.size.toString())
-            .addFormDataPart("chunk_hash", sha256)
-            .addFormDataPart("conflict", "version")
-            .addFormDataPart("file", BACKUP_FILE_NAME, fileBody)
-            .build()
-        val url = "${KDriveApi.BASE_URL}2/drive/${state.driveId}/upload".toHttpUrl()
-        val request = okhttp3.Request.Builder().url(url).post(requestBody).build()
-        val debug = okHttpClient.newCall(request).execute().use { response ->
-            val body = response.body?.string().orEmpty()
-            if (!response.isSuccessful) error("Upload failed (${response.code}): ${body.take(500)}")
-            val hasSuccess = body.contains("\"result\":\"success\"")
-            val hasError = body.contains("\"result\":\"error\"") || body.contains("\"error\":")
-            if (hasError && !hasSuccess) error("Upload failed: ${body.take(500)}")
-            "HTTP ${response.code}, drive=${state.driveId}, folder=${targetFolder.name}(${targetFolder.id}), name=$BACKUP_FILE_NAME, bytes=${bytes.size}, success=$hasSuccess, body=${body.take(500)}"
-        }
-        "Saved ${items.size} photos. $debug"
+        root.toString()
     }
 
-    suspend fun restoreExifFromKDrive(onProgress: (String) -> Unit = {}): Result<Int> = runCatching {
+    suspend fun restoreExifBackupJson(jsonText: String): Result<Int> = runCatching {
         val state = authRepository.state.value
         if (!state.isSignedIn || state.driveId == 0) error("Not connected")
-        onProgress("Looking for backup on kDrive…")
-        val targetFolder = findBackupTargetFolder(state.driveId)
-        val selectedFolderId = state.folderIds.firstOrNull() ?: KDriveApi.ROOT_FOLDER_ID
-        val backupFile = findBackupFile(state.driveId, targetFolder.id)
-            ?: findBackupFile(state.driveId, selectedFolderId)
-            ?: findBackupFile(state.driveId, KDriveApi.ROOT_FOLDER_ID)
-            ?: error("No backup found on kDrive (expected $BACKUP_FILE_NAME in ${targetFolder.name}, selected folder, or drive root).")
-        onProgress("Downloading backup…")
-        val request = okhttp3.Request.Builder().url(KDriveApi.downloadUrl(state.driveId, backupFile.id)).build()
-        val jsonText = okHttpClient.newCall(request).execute().use { response ->
-            val body = response.body?.string().orEmpty()
-            if (!response.isSuccessful) error("Download failed (${response.code})")
-            body
-        }
         val root = org.json.JSONObject(jsonText)
+        val backupDriveId = root.optInt("driveId", state.driveId)
         val arr = root.optJSONArray("items") ?: org.json.JSONArray()
-        onProgress("Applying EXIF data…")
         var applied = 0
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
@@ -518,25 +474,6 @@ class MediaRepository(
             if (updated > 0) applied++
         }
         applied
-    }
-
-    private suspend fun findBackupTargetFolder(driveId: Int): FolderRef {
-        val dirs = mutableListOf<KDriveFile>()
-        listChildren(driveId, KDriveApi.ROOT_FOLDER_ID, depth = null, maxPages = DISCOVERY_MAX_PAGES) { item ->
-            if (item.type.equals("dir", ignoreCase = true)) dirs += item
-        }
-        val privateDir = dirs.firstOrNull { it.name.equals("private", ignoreCase = true) || it.name.equals("Privé", ignoreCase = true) }
-        return privateDir?.let { FolderRef(it.id, it.name) } ?: FolderRef(KDriveApi.ROOT_FOLDER_ID, "Root")
-    }
-
-    private suspend fun findBackupFile(driveId: Int, folderId: Long): KDriveFile? {
-        val matches = mutableListOf<KDriveFile>()
-        listChildren(driveId, folderId, depth = null, maxPages = 5) { item ->
-            if (!item.type.equals("dir", ignoreCase = true) && item.name == BACKUP_FILE_NAME) {
-                matches += item
-            }
-        }
-        return matches.firstOrNull()
     }
 
     private fun <T> KDriveApiResponse<T>.requireSuccess() {
