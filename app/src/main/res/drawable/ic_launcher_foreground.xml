@@ -5,37 +5,41 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Colorful petal wheel, inspired by photo gallery apps -->
-    <group android:pivotX="54" android:pivotY="54" android:rotation="0">
-        <path android:fillColor="#FFFF9F43" android:fillAlpha="0.92" android:pathData="M54,54 C44,47 43,35 47,27 C50,21 58,21 61,27 C65,35 64,47 54,54 Z"/>
-    </group>
-    <group android:pivotX="54" android:pivotY="54" android:rotation="45">
-        <path android:fillColor="#FFFFD166" android:fillAlpha="0.92" android:pathData="M54,54 C44,47 43,35 47,27 C50,21 58,21 61,27 C65,35 64,47 54,54 Z"/>
-    </group>
-    <group android:pivotX="54" android:pivotY="54" android:rotation="90">
-        <path android:fillColor="#FF8BD17C" android:fillAlpha="0.92" android:pathData="M54,54 C44,47 43,35 47,27 C50,21 58,21 61,27 C65,35 64,47 54,54 Z"/>
-    </group>
-    <group android:pivotX="54" android:pivotY="54" android:rotation="135">
-        <path android:fillColor="#FF4ECDC4" android:fillAlpha="0.92" android:pathData="M54,54 C44,47 43,35 47,27 C50,21 58,21 61,27 C65,35 64,47 54,54 Z"/>
-    </group>
-    <group android:pivotX="54" android:pivotY="54" android:rotation="180">
-        <path android:fillColor="#FF5DA9FF" android:fillAlpha="0.92" android:pathData="M54,54 C44,47 43,35 47,27 C50,21 58,21 61,27 C65,35 64,47 54,54 Z"/>
-    </group>
-    <group android:pivotX="54" android:pivotY="54" android:rotation="225">
-        <path android:fillColor="#FFA78BFA" android:fillAlpha="0.92" android:pathData="M54,54 C44,47 43,35 47,27 C50,21 58,21 61,27 C65,35 64,47 54,54 Z"/>
-    </group>
-    <group android:pivotX="54" android:pivotY="54" android:rotation="270">
-        <path android:fillColor="#FFF472B6" android:fillAlpha="0.92" android:pathData="M54,54 C44,47 43,35 47,27 C50,21 58,21 61,27 C65,35 64,47 54,54 Z"/>
-    </group>
-    <group android:pivotX="54" android:pivotY="54" android:rotation="315">
-        <path android:fillColor="#FFFF6B6B" android:fillAlpha="0.92" android:pathData="M54,54 C44,47 43,35 47,27 C50,21 58,21 61,27 C65,35 64,47 54,54 Z"/>
-    </group>
-
-    <!-- inner glow -->
+    <!-- Colorful camera shutter / aperture -->
+    <!-- Outer subtle ring -->
     <path
-        android:fillColor="#33FFFFFF"
-        android:pathData="M54,54 m-11,0 a11,11 0 1,0 22,0 a11,11 0 1,0 -22,0" />
+        android:fillColor="#22FFFFFF"
+        android:pathData="M54,54 m-30,0 a30,30 0 1,0 60,0 a30,30 0 1,0 -60,0" />
+
+    <!-- 6 shutter blades -->
+    <path android:fillColor="#FFFF6B6B" android:pathData="M54,54 L54,29 A25,25 0 0,1 75.65,41.5 Z"/>
+    <path android:fillColor="#FFFFB347" android:pathData="M54,54 L75.65,41.5 A25,25 0 0,1 75.65,66.5 Z"/>
+    <path android:fillColor="#FFFFE66D" android:pathData="M54,54 L75.65,66.5 A25,25 0 0,1 54,79 Z"/>
+    <path android:fillColor="#FF7ED957" android:pathData="M54,54 L54,79 A25,25 0 0,1 32.35,66.5 Z"/>
+    <path android:fillColor="#FF4DD0E1" android:pathData="M54,54 L32.35,66.5 A25,25 0 0,1 32.35,41.5 Z"/>
+    <path android:fillColor="#FF7C83FD" android:pathData="M54,54 L32.35,41.5 A25,25 0 0,1 54,29 Z"/>
+
+    <!-- Blade separators -->
+    <path android:strokeColor="#661E2340" android:strokeWidth="1.2" android:fillColor="#00000000" android:pathData="M54,54 L54,29"/>
+    <path android:strokeColor="#661E2340" android:strokeWidth="1.2" android:fillColor="#00000000" android:pathData="M54,54 L75.65,41.5"/>
+    <path android:strokeColor="#661E2340" android:strokeWidth="1.2" android:fillColor="#00000000" android:pathData="M54,54 L75.65,66.5"/>
+    <path android:strokeColor="#661E2340" android:strokeWidth="1.2" android:fillColor="#00000000" android:pathData="M54,54 L54,79"/>
+    <path android:strokeColor="#661E2340" android:strokeWidth="1.2" android:fillColor="#00000000" android:pathData="M54,54 L32.35,66.5"/>
+    <path android:strokeColor="#661E2340" android:strokeWidth="1.2" android:fillColor="#00000000" android:pathData="M54,54 L32.35,41.5"/>
+
+    <!-- Inner ring -->
+    <path
+        android:fillColor="#FF1E2340"
+        android:pathData="M54,54 m-10,0 a10,10 0 1,0 20,0 a10,10 0 1,0 -20,0" />
+    <path
+        android:fillColor="#FF3A4168"
+        android:pathData="M54,54 m-7.5,0 a7.5,7.5 0 1,0 15,0 a7.5,7.5 0 1,0 -15,0" />
+    <path
+        android:fillColor="#FF8BE9FF"
+        android:fillAlpha="0.25"
+        android:pathData="M54,54 m-5.5,0 a5.5,5.5 0 1,0 11,0 a5.5,5.5 0 1,0 -11,0" />
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M54,54 m-5.5,0 a5.5,5.5 0 1,0 11,0 a5.5,5.5 0 1,0 -11,0" />
+        android:fillAlpha="0.85"
+        android:pathData="M51.5,51.5 m-1.8,0 a1.8,1.8 0 1,0 3.6,0 a1.8,1.8 0 1,0 -3.6,0" />
 </vector>
