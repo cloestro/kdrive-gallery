@@ -40,10 +40,12 @@ Infomaniak kDrive is a solid Swiss cloud storage offer, but its Android app is p
 | Default top-level `Photos` folder (case-insensitive) | Implemented |
 | Recursive sync of all sub-folders | Implemented (`depth=unlimited`) |
 | Folder picker in settings | Implemented |
-| Room cache / offline index | Implemented (basic) |
+| Room cache / offline index | Implemented |
+| Quick incremental sync (`last_modified`) | Implemented |
+| Deletions in kDrive (trash) pruned on quick sync | Implemented |
 | OAuth2 login (PKCE/AppAuth) | Not available for kDrive data — see below |
 | Favorites toggle sync to server | TODO |
-| Background sync | TODO |
+| Background full sync | Implemented (WorkManager) |
 
 See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
 
@@ -54,7 +56,7 @@ See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
 - **Retrofit** + **OkHttp** + **kotlinx.serialization** for the Infomaniak kDrive API
 - **Coil 3** for image loading
 - **Media3** for video playback
-- **Room** / **DataStore** / **WorkManager** (planned)
+- **Room** for the local index, **WorkManager** for background sync and EXIF scanning
 - Min SDK 26, target SDK 35
 
 ## Project structure

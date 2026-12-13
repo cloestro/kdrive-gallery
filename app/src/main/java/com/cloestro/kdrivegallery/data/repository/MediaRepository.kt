@@ -352,8 +352,152 @@ class MediaRepository(
         }
 
         flush()
+
+        // Remove local rows for files that were deleted (moved to the trash) in
+        // kDrive since the last scan. Best effort: a failure here must not make
+        // the whole quick sync fail.
+        runCatching {
+            val completed = pruneTrashedMedia(
+                driveId = state.driveId,
+                selectedRoots = state.folderIds.ifEmpty { listOf(state.folderId) },
+                cutoffSec = if (state.lastTrashSyncEpochMs > 0) {
+                    (state.lastTrashSyncEpochMs - TRASH_CUTOFF_OVERLAP_MS) / 1000L
+                } else {
+                    0L
+                },
+            )
+            if (completed) {
+                authRepository.markTrashSyncedNow()
+            }
+        }
+
         authRepository.markSyncedNow()
         found
+    }
+
+    /**
+     * Deletes local rows whose remote files are in the kDrive trash.
+     *
+     * Trash only lists deleted items at its root. When a folder is deleted, only
+     * the folder itself is listed there, so its children are expanded explicitly
+     * (bounded, to keep quick sync fast). Returns true when the scan covered the
+     * whole relevant trash window and is safe to skip on the next quick sync.
+     */
+    private suspend fun pruneTrashedMedia(
+        driveId: Int,
+        selectedRoots: List<Long>,
+        cutoffSec: Long,
+    ): Boolean {
+        val fileIds = LinkedHashSet<Long>()
+        val rootsToClear = LinkedHashSet<Long>()
+        val foldersToScan = ArrayDeque<Long>()
+        val scannedFolders = HashSet<Long>()
+
+        var completed = false
+        var cursor: String? = null
+        var pages = 0
+
+        while (pages < TRASH_MAX_PAGES) {
+            val response = api.listTrash(
+                driveId = driveId,
+                with = KDriveApi.FILE_WITH,
+                limit = PAGE_SIZE,
+                cursor = cursor,
+            )
+            response.requireSuccess()
+            val items = response.data.orEmpty()
+            if (items.isEmpty()) {
+                completed = true
+                break
+            }
+
+            var oldestDeletedAt = Long.MAX_VALUE
+            var pageFullyDated = true
+            for (item in items) {
+                val deletedAt = item.deletedAt ?: 0L
+                if (deletedAt > 0) {
+                    if (deletedAt < oldestDeletedAt) oldestDeletedAt = deletedAt
+                } else {
+                    pageFullyDated = false
+                }
+                if (item.isDirectory()) {
+                    if (item.id in selectedRoots) {
+                        rootsToClear += item.id
+                    } else {
+                        foldersToScan += item.id
+                    }
+                } else {
+                    fileIds += item.id
+                }
+            }
+            pages++
+
+            if (cutoffSec > 0 && pageFullyDated && oldestDeletedAt < cutoffSec) {
+                completed = true
+                break
+            }
+
+            val next = response.cursor
+            if (!response.hasMore || next.isNullOrBlank() || next == cursor) {
+                completed = true
+                break
+            }
+            cursor = next
+        }
+
+        // Expand trashed folders so photos nested inside a deleted folder are
+        // removed as well. Bounded: a pathological trash can never stall sync.
+        var folderPages = 0
+        var foldersVisited = 0
+        var expansionTruncated = false
+        while (foldersToScan.isNotEmpty()) {
+            if (folderPages >= TRASH_FOLDER_MAX_PAGES || foldersVisited >= TRASH_FOLDER_MAX_FOLDERS) {
+                expansionTruncated = true
+                break
+            }
+            val folderId = foldersToScan.removeFirst()
+            if (!scannedFolders.add(folderId)) continue
+            foldersVisited++
+
+            var childCursor: String? = null
+            while (folderPages < TRASH_FOLDER_MAX_PAGES) {
+                val response = api.listTrashedFolderFiles(
+                    driveId = driveId,
+                    fileId = folderId,
+                    with = KDriveApi.FILE_WITH,
+                    limit = PAGE_SIZE,
+                    cursor = childCursor,
+                )
+                response.requireSuccess()
+                val children = response.data.orEmpty()
+                if (children.isEmpty()) break
+
+                for (child in children) {
+                    if (child.isDirectory()) {
+                        if (child.id in selectedRoots) {
+                            rootsToClear += child.id
+                        } else {
+                            foldersToScan += child.id
+                        }
+                    } else {
+                        fileIds += child.id
+                    }
+                }
+                folderPages++
+
+                val next = response.cursor
+                if (!response.hasMore || next.isNullOrBlank() || next == childCursor) break
+                childCursor = next
+            }
+        }
+
+        rootsToClear.forEach { rootId -> mediaDao.clearFolder(driveId, rootId) }
+
+        fileIds.chunked(500).forEach { chunk ->
+            mediaDao.deleteByIds(chunk.map { fileId -> "$driveId:$fileId" })
+        }
+
+        return completed && !expansionTruncated
     }
 
     suspend fun refreshCurrentFolder(onProgress: (found: Int) -> Unit = {}): Result<Int> {
@@ -501,6 +645,8 @@ class MediaRepository(
         longitude = longitude,
     )
 
+    private fun KDriveFile.isDirectory(): Boolean = type.equals("dir", ignoreCase = true)
+
     private fun KDriveFile.isSupportedMedia(): Boolean {
         val ext = (extension ?: name.substringAfterLast('.', "")).lowercase()
         return ext in PHOTO_EXTENSIONS || ext in VIDEO_EXTENSIONS
@@ -534,6 +680,11 @@ class MediaRepository(
         private const val BATCH_SIZE = 250
         private const val MAX_PAGES = 200
         private const val QUICK_MAX_PAGES = 10
+        private const val TRASH_MAX_PAGES = 10
+        private const val TRASH_FOLDER_MAX_PAGES = 60
+        private const val TRASH_FOLDER_MAX_FOLDERS = 40
+        /** Re-scan a little overlapping window so a deletion near the boundary is never missed. */
+        private const val TRASH_CUTOFF_OVERLAP_MS = 2L * 24L * 60L * 60L * 1000L
         private const val DISCOVERY_MAX_PAGES = 10
         private const val MAX_TOP_LEVEL_DIRS = 200
         private const val PHOTOS_FOLDER_NAME = "Photos"

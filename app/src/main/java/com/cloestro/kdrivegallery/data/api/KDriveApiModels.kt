@@ -47,6 +47,9 @@ data class KDriveFile(
     val type: String? = null, // "file" | "dir"
     @SerialName("last_modified_at") val lastModifiedAt: Long? = null,
     @SerialName("created_at") val createdAt: Long? = null,
+    @SerialName("deleted_at") val deletedAt: Long? = null,
+    @SerialName("parent_id") val parentId: Long? = null,
+    val status: String? = null,
     val size: Long? = null,
     val extension: String? = null,
     @SerialName("has_thumbnail") val hasThumbnail: Boolean? = null,

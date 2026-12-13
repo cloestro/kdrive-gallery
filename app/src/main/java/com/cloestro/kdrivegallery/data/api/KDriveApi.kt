@@ -45,6 +45,33 @@ interface KDriveApi {
         @Query("cursor") cursor: String? = null,
     ): KDriveApiResponse<List<KDriveFile>>
 
+    /**
+     * List the root of the drive trash (newest deletions first).
+     *
+     * Individual deleted files show up here directly. Deleting a folder only
+     * lists that folder, so its children have to be fetched with
+     * [listTrashedFolderFiles].
+     */
+    @GET("3/drive/{driveId}/trash")
+    suspend fun listTrash(
+        @Path("driveId") driveId: Int,
+        @Query(value = "with", encoded = true) with: String = FILE_WITH,
+        @Query(value = "order_for[deleted_at]", encoded = true) orderForDeletedAt: String = "desc",
+        @Query("order_by") orderBy: String = "deleted_at",
+        @Query("limit") limit: Int = 200,
+        @Query("cursor") cursor: String? = null,
+    ): KDriveApiResponse<List<KDriveFile>>
+
+    /** List the direct children of a folder that is currently in the trash. */
+    @GET("3/drive/{driveId}/trash/{fileId}/files")
+    suspend fun listTrashedFolderFiles(
+        @Path("driveId") driveId: Int,
+        @Path("fileId") fileId: Long,
+        @Query(value = "with", encoded = true) with: String = FILE_WITH,
+        @Query("limit") limit: Int = 200,
+        @Query("cursor") cursor: String? = null,
+    ): KDriveApiResponse<List<KDriveFile>>
+
     @GET("3/drive/{driveId}/files/{fileId}")
     suspend fun getFile(
         @Path("driveId") driveId: Int,
