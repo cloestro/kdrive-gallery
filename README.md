@@ -96,6 +96,8 @@ Endpoints used:
 - `GET /3/drive/{driveId}/files/{folderId}/files` — list files (cursor pagination: `limit`, `cursor`)
   - `depth=unlimited` returns the whole subtree recursively (not allowed on root folder `1`)
 - `GET /3/drive/{driveId}/files/{fileId}` — file metadata
+- `GET /3/drive/{driveId}/trash` — trashed items (used to prune locally cached deletions)
+- `GET /3/drive/{driveId}/trash/{fileId}/files` — children of a trashed folder
 - `GET /2/drive/{driveId}/files/{fileId}/thumbnail` — thumbnail
 - `GET /2/drive/{driveId}/files/{fileId}/preview` — preview
 - `GET /2/drive/{driveId}/files/{fileId}/download` — original file
@@ -159,14 +161,35 @@ gradle assembleDebug
 
 The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
-To install it on a connected phone:
+To build a signed release APK, create `keystore.properties` in the repository root (it is gitignored):
 
-```bash
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+```properties
+storeFile=keystore/release.jks
+storePassword=…
+keyAlias=…
+keyPassword=…
 ```
 
-Never commit API tokens or client secrets. Tokens entered in the app are stored only on the device
-(in encrypted shared preferences).
+Then run:
+
+```bash
+gradle assembleRelease
+```
+
+The APK is written to `app/build/outputs/apk/release/app-release.apk`.
+
+**Keep `keystore/release.jks` and `keystore.properties` backed up.** The release signing key is
+required to install updates over an existing release build; if it is lost, the app must be
+uninstalled (and local data cleared) before a new signing key can be used.
+
+To install an APK on a connected phone:
+
+```bash
+adb install -r app/build/outputs/apk/release/app-release.apk
+```
+
+Never commit API tokens, client secrets, or signing keys. Tokens entered in the app are stored only
+on the device (in encrypted shared preferences).
 
 ## Contributing
 
