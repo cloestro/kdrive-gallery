@@ -95,8 +95,13 @@ private data class Cluster(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MapScreen(factory: androidx.lifecycle.ViewModelProvider.Factory, onItemClick: (String) -> Unit) {
+fun MapScreen(
+    factory: androidx.lifecycle.ViewModelProvider.Factory,
+    onItemClick: (String) -> Unit,
+    albumId: String? = null,
+) {
     val vm: MapViewModel = viewModel(factory = factory)
+    androidx.compose.runtime.LaunchedEffect(albumId) { vm.setAlbumScope(albumId) }
     val context = LocalContext.current
     val notificationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission()

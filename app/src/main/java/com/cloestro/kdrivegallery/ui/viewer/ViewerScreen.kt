@@ -106,11 +106,12 @@ private val EXACT_DATE: DateTimeFormatter =
 @Composable
 fun ViewerScreen(
     itemId: String,
+    albumId: String? = null,
     factory: androidx.lifecycle.ViewModelProvider.Factory,
     onBack: () -> Unit,
 ) {
     val vm: ViewerViewModel = viewModel(factory = factory)
-    val items by vm.items.collectAsStateWithLifecycle()
+    val items by vm.itemsForAlbum(albumId).collectAsStateWithLifecycle(initialValue = emptyList())
     val fallback by produceState<MediaItem?>(initialValue = null, itemId) {
         value = vm.load(itemId)
     }

@@ -52,6 +52,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.cloestro.kdrivegallery.KDriveGalleryApp
 import com.cloestro.kdrivegallery.R
+import android.net.Uri
+import com.cloestro.kdrivegallery.ui.albums.AlbumDetailScreen
 import com.cloestro.kdrivegallery.ui.albums.AlbumsScreen
 import com.cloestro.kdrivegallery.ui.appViewModelFactory
 import com.cloestro.kdrivegallery.ui.photos.PhotosScreen
@@ -144,10 +146,39 @@ fun AppNavigation() {
                     )
                 }
                 composable("albums") {
-                    AlbumsScreen(factory = factory, onItemClick = { id -> navController.navigate("viewer/$id") })
+                    AlbumsScreen(
+                        factory = factory,
+                        onAlbumClick = { albumId -> navController.navigate("album/${Uri.encode(albumId)}") },
+                    )
+                }
+                composable(
+                    route = "album/{albumId}",
+                    arguments = listOf(navArgument("albumId") { type = NavType.StringType }),
+                ) { backStackEntry ->
+                    val albumId = Uri.decode(backStackEntry.arguments?.getString("albumId").orEmpty())
+                    AlbumDetailScreen(
+                        albumId = albumId,
+                        factory = factory,
+                        onBack = { navController.popBackStack() },
+                        onItemClick = { aId, itemId ->
+                            navController.navigate("viewer/$itemId?album=${Uri.encode(aId)}")
+                        },
+                        onOpenMap = { aId -> navController.navigate("album_map/${Uri.encode(aId)}") },
+                    )
                 }
                 composable("map") {
                     com.cloestro.kdrivegallery.ui.map.MapScreen(factory = factory, onItemClick = { id -> navController.navigate("viewer/$id") })
+                }
+                composable(
+                    route = "album_map/{albumId}",
+                    arguments = listOf(navArgument("albumId") { type = NavType.StringType }),
+                ) { backStackEntry ->
+                    val albumId = Uri.decode(backStackEntry.arguments?.getString("albumId").orEmpty())
+                    com.cloestro.kdrivegallery.ui.map.MapScreen(
+                        factory = factory,
+                        albumId = albumId,
+                        onItemClick = { id -> navController.navigate("viewer/$id?album=${Uri.encode(albumId)}") },
+                    )
                 }
                 composable("search") {
                     SearchScreen(factory = factory, onItemClick = { id -> navController.navigate("viewer/$id") })
@@ -210,11 +241,25 @@ fun AppNavigation() {
                     )
                 }
                 composable(
-                    route = "viewer/{itemId}",
-                    arguments = listOf(navArgument("itemId") { type = NavType.StringType }),
+                    route = "viewer/{itemId}?album={album}",
+                    arguments = listOf(
+                        navArgument("itemId") { type = NavType.StringType },
+                        navArgument("album") {
+                            type = NavType.StringType
+                            defaultValue = ""
+                            nullable = true
+                        },
+                    ),
                 ) { backStackEntry ->
                     val itemId = backStackEntry.arguments?.getString("itemId").orEmpty()
-                    ViewerScreen(itemId = itemId, factory = factory, onBack = { navController.popBackStack() })
+                    val albumArg = backStackEntry.arguments?.getString("album").orEmpty()
+                    val albumId = if (albumArg.isBlank()) null else Uri.decode(albumArg)
+                    ViewerScreen(
+                        itemId = itemId,
+                        albumId = albumId,
+                        factory = factory,
+                        onBack = { navController.popBackStack() },
+                    )
                 }
             }
 

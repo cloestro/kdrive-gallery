@@ -32,15 +32,25 @@ class MapViewModel(
     private val authRepository: AuthRepository,
     private val metadataRepository: PhotoMetadataRepository,
     private val appContext: Context,
+    private val albumRepository: com.cloestro.kdrivegallery.data.repository.AlbumRepository,
 ) : ViewModel() {
     val authState = authRepository.state
+    private val albumIdFlow = MutableStateFlow<String?>(null)
 
-    val locatedItems: StateFlow<List<MediaItem>> = authState
-        .flatMapLatest { state ->
-            if (state.isSignedIn && state.driveId != 0) repository.observeLocated(state.driveId)
-            else flowOf(emptyList())
+    val locatedItems: StateFlow<List<MediaItem>> = kotlinx.coroutines.flow.combine(albumIdFlow, authState) { a, s -> a to s }
+        .flatMapLatest { (albumId, state) ->
+            val customId = albumId?.removePrefix("custom:")?.toLongOrNull()
+            when {
+                customId != null -> albumRepository.observeAlbumLocatedMedia(customId)
+                state.isSignedIn && state.driveId != 0 -> repository.observeLocated(state.driveId)
+                else -> flowOf(emptyList())
+            }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun setAlbumScope(albumId: String?) {
+        albumIdFlow.value = albumId
+    }
 
     val locatedCount: StateFlow<Int> = authState
         .flatMapLatest { state ->

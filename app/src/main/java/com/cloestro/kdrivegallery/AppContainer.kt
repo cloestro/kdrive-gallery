@@ -9,6 +9,7 @@ import com.cloestro.kdrivegallery.data.api.RateLimitInterceptor
 import com.cloestro.kdrivegallery.data.auth.AuthRepository
 import com.cloestro.kdrivegallery.data.db.AppDatabase
 import com.cloestro.kdrivegallery.data.metadata.PhotoMetadataRepository
+import com.cloestro.kdrivegallery.data.repository.AlbumRepository
 import com.cloestro.kdrivegallery.data.repository.MediaRepository
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import kotlinx.serialization.json.Json
@@ -63,6 +64,8 @@ class AppContainer(context: Context) {
         .build()
 
     val mediaRepository = MediaRepository(api = api, mediaDao = db.mediaDao(), authRepository = authRepository, okHttpClient = okHttpClient)
+
+    val albumRepository = AlbumRepository(albumDao = db.albumDao(), mediaDao = db.mediaDao())
 
     val metadataRepository = PhotoMetadataRepository(appContext, okHttpClient)
 
