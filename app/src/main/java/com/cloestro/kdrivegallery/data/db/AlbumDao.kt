@@ -51,7 +51,7 @@ interface AlbumDao {
                 WHERE a2.isConfidential = 1
             )
           )
-        ORDER BY album_items.addedAtEpochMs DESC
+        ORDER BY media.takenAtEpochMs DESC, album_items.addedAtEpochMs DESC
         """
     )
     fun observeAlbumMedia(albumId: Long): Flow<List<MediaEntity>>
@@ -86,7 +86,7 @@ interface AlbumDao {
                 WHERE a2.isConfidential = 1
             )
           )
-        ORDER BY album_items.addedAtEpochMs DESC
+        ORDER BY media.takenAtEpochMs DESC, album_items.addedAtEpochMs DESC
         LIMIT 1
         """
     )
@@ -98,7 +98,7 @@ interface AlbumDao {
         INNER JOIN album_items ON album_items.mediaId = media.id
         WHERE album_items.albumId = :albumId
           AND media.latitude IS NOT NULL AND media.longitude IS NOT NULL
-        ORDER BY album_items.addedAtEpochMs DESC
+        ORDER BY media.takenAtEpochMs DESC, album_items.addedAtEpochMs DESC
         """
     )
     fun observeAlbumLocatedMedia(albumId: Long): Flow<List<MediaEntity>>

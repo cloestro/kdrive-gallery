@@ -147,7 +147,10 @@ fun AlbumsScreen(factory: androidx.lifecycle.ViewModelProvider.Factory, onAlbumC
 
 @Composable
 private fun CustomAlbumCard(album: AlbumEntity, vm: AlbumsViewModel, onClick: () -> Unit) {
-    val cover by vm.coverFor(album.id).collectAsStateWithLifecycle(initialValue = null)
+    val coverFlow = remember(album.id, album.isConfidential) {
+        if (album.isConfidential) kotlinx.coroutines.flow.flowOf<MediaItem?>(null) else vm.coverFor(album.id)
+    }
+    val cover by coverFlow.collectAsStateWithLifecycle(initialValue = null)
     val count by vm.countFor(album.id).collectAsStateWithLifecycle(initialValue = 0)
     AlbumCard(title = album.name, count = count, cover = cover, locked = album.isConfidential, onClick = onClick)
 }
@@ -160,26 +163,22 @@ private fun AlbumCard(title: String, count: Int, cover: MediaItem?, locked: Bool
             shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.surfaceVariant,
         ) {
-            Box(Modifier.fillMaxSize()) {
-                AsyncImage(
-                    model = cover?.thumbnailUrl ?: cover?.previewUrl,
-                    contentDescription = title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                if (!locked) {
+                    AsyncImage(
+                        model = cover?.thumbnailUrl ?: cover?.previewUrl,
+                        contentDescription = title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
                 if (locked) {
-                    Surface(
-                        modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
-                        color = Color.Black.copy(alpha = 0.45f),
-                        shape = RoundedCornerShape(10.dp),
-                    ) {
-                        Icon(
-                            Icons.Filled.Lock,
-                            contentDescription = "Confidential",
-                            tint = Color.White,
-                            modifier = Modifier.padding(6.dp).size(16.dp),
-                        )
-                    }
+                    Icon(
+                        Icons.Filled.Lock,
+                        contentDescription = "Confidential",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(32.dp),
+                    )
                 }
             }
         }
